@@ -22,13 +22,20 @@ const ACCENTS = {
   violet: ['Violet', '#6D28D9'], charcoal: ['Anthracite', '#111827'],
 }
 const DAYS = [['mon', 'Lundi'], ['tue', 'Mardi'], ['wed', 'Mercredi'], ['thu', 'Jeudi'], ['fri', 'Vendredi'], ['sat', 'Samedi'], ['sun', 'Dimanche']]
-const LIMITS = { tagline: 60, description: 280, area: 60, announcement: 100, pauseMessage: 120 }
-const MAX_FEATURED = 4
+const LIMITS = { description: 280, area: 60, announcement: 100, pauseMessage: 120 }
+// Vitrine (bannière, message, produits à la une) : réglée par
+// /dem-pro/me/storefront, réservée aux offres Business et Premium.
+const MAX_FEATURED_DEFAULT = 2
 
 const fetchProducts = () => proApi.get('/dem-pro/products').then(r => r.data ?? [])
 // GET /dem-pro/me/shop : 404 tant que le serveur n'a pas la personnalisation
 const fetchShop = () => proApi.get('/dem-pro/me/shop').then(
   r => ({ status: 'ok', data: r.data?.shop ?? r.data }),
+  e => ({ status: e?.response?.status === 404 ? 'unavailable' : 'error' }),
+)
+
+const fetchVitrine = () => proApi.get('/dem-pro/me/storefront').then(
+  r => ({ status: 'ok', data: r.data }),
   e => ({ status: e?.response?.status === 404 ? 'unavailable' : 'error' }),
 )
 
@@ -43,36 +50,28 @@ export default function Shop() {
 
   const [products, setProducts] = useState(null) // null = chargement, 'error'
   const [shop, setShop] = useState({ status: 'loading' })
+  const [vitrine, setVitrine] = useState({ status: 'loading' })
   const [editing, setEditing] = useState(null) // produit, ou {} pour un nouveau
 
   useEffect(() => {
     let alive = true
     fetchProducts().then(p => alive && setProducts(p), () => alive && setProducts('error'))
     fetchShop().then(s => alive && setShop(s))
+    fetchVitrine().then(v => alive && setVitrine(v))
     return () => { alive = false }
   }, [])
 
   const reloadProducts = useCallback(() => fetchProducts().then(setProducts, () => setProducts(p => (Array.isArray(p) ? p : 'error'))), [])
   const reloadShop = useCallback(() => fetchShop().then(s => setShop(prev => (s.status === 'error' && prev.status === 'ok' ? prev : s))), [])
+  const reloadVitrine = useCallback(() => fetchVitrine().then(setVitrine), [])
   useLiveRefresh(reloadProducts)
 
   const list = Array.isArray(products) ? products : []
-  const featuredIds = useMemo(() => (shop.status === 'ok' ? shop.data?.featuredProductIds ?? [] : []), [shop])
+  const featuredIds = useMemo(() => (vitrine.status === 'ok' ? vitrine.data?.featuredProductIds ?? [] : []), [vitrine])
+  const canFeature = vitrine.status === 'ok' && !!vitrine.data?.brandingAllowed
 
-  // Mettre / retirer à la une depuis le catalogue (4 au plus)
-  const toggleFeatured = async (p) => {
-    const on = featuredIds.includes(p.id)
-    if (!on && featuredIds.length >= MAX_FEATURED) {
-      notify.error('4 produits à la une au maximum', 'Retirez-en un avant d\'en ajouter un autre.')
-      return
-    }
-    const next = on ? featuredIds.filter(id => id !== p.id) : [...featuredIds, p.id]
-    try {
-      const r = await proApi.patch('/dem-pro/me/shop', { featuredProductIds: next })
-      setShop({ status: 'ok', data: r.data?.shop ?? r.data })
-      notify.success(on ? 'Retiré de la une' : 'Mis à la une', on ? null : 'Il apparaît en premier sur votre boutique.')
-    } catch (e) { notify.error('Modification impossible', errMsg(e)) }
-  }
+  // Mettre / retirer à la une depuis le catalogue (vitrine, 2 au plus)
+  const toggleFeatured = (p) => toggleVitrineFeatured({ vitrine, setVitrine, notify, product: p })
 
   const count = list.length
   const description = products === null ? 'Chargement du catalogue…'
@@ -91,10 +90,11 @@ export default function Shop() {
       </div>
 
       {tab === 'produits' ? (
-        <ProductsTab products={products} featuredIds={featuredIds} canFeature={shop.status === 'ok'}
+        <ProductsTab products={products} featuredIds={featuredIds} canFeature={canFeature}
           onAdd={() => setEditing({})} onEdit={setEditing} onToggleFeatured={toggleFeatured} onReload={reloadProducts} />
       ) : (
-        <AppearanceTab shop={shop} setShop={setShop} reloadShop={reloadShop} products={list} />
+        <AppearanceTab shop={shop} setShop={setShop} reloadShop={reloadShop} products={list}
+          vitrine={vitrine} setVitrine={setVitrine} reloadVitrine={reloadVitrine} />
       )}
 
       {editing && (
@@ -450,45 +450,148 @@ function ProductModal({ product, categories, onClose, onSaved }) {
 }
 
 // ═══ Onglet Apparence et paiement ════════════════════════════════════════════
-const EDITABLE = ['tagline', 'description', 'area', 'accent', 'layout', 'hours', 'open', 'pauseMessage', 'announcement',
-  'whatsapp', 'whatsappEnabled', 'instagram', 'tiktok', 'facebook', 'featuredProductIds']
+// Champs acceptés par PATCH /dem-pro/me/shop (serveur #90). Bannière, message
+// et produits à la une n'en font plus partie : ils passent par la vitrine.
+const EDITABLE = ['description', 'area', 'accent', 'layout', 'hours', 'open', 'pauseMessage', 'announcement',
+  'whatsapp', 'whatsappEnabled', 'instagram', 'tiktok', 'facebook']
 
-const toDraft = (s) => Object.fromEntries(EDITABLE.map(k => [k, s?.[k] ?? (k === 'featuredProductIds' ? [] : k === 'open' ? true : k === 'accent' ? 'dem' : k === 'layout' ? 'grid' : k === 'whatsappEnabled' ? false : k === 'hours' ? null : '')]))
+const toDraft = (s) => Object.fromEntries(EDITABLE.map(k => [k, s?.[k] ?? (k === 'open' ? true : k === 'accent' ? 'dem' : k === 'layout' ? 'grid' : k === 'whatsappEnabled' ? false : k === 'hours' ? null : '')]))
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
-function AppearanceTab({ shop, setShop, reloadShop, products }) {
+function AppearanceTab({ shop, setShop, reloadShop, products, vitrine, setVitrine, reloadVitrine }) {
   // L'éditeur repart des données serveur seulement après un enregistrement
-  // (pas quand la bannière change, pour ne pas perdre la saisie en cours)
   const [ver, setVer] = useState(0)
-  if (shop.status === 'loading') return <div className="sp-editor"><Skeleton h={520} /><Skeleton h={520} /></div>
+  if (shop.status === 'loading' || vitrine.status === 'loading') return <div className="sp-editor"><Skeleton h={520} /><Skeleton h={520} /></div>
   if (shop.status === 'error') return <Card><ErrorState title="Impossible de charger l'apparence de votre boutique" onRetry={reloadShop} /></Card>
+  const vit = vitrine.status === 'ok' ? vitrine.data : null
   return (
     <>
+      {vitrine.status === 'ok' && <VitrineSection key={vit.bannerText ?? ''} vitrine={vit} setVitrine={setVitrine} products={products} />}
+      {vitrine.status === 'error' && <Card><ErrorState title="Impossible de charger votre vitrine" onRetry={reloadVitrine} /></Card>}
       {shop.status === 'unavailable'
         ? <Card className="has-corners sp-soon"><Corners />
           <p className="eyebrow">Bientôt disponible</p>
           <h3 className="section-title" style={{ marginTop: 10 }}>Personnalisez votre boutique en ligne</h3>
           <p className="muted" style={{ margin: '8px 0 0', maxWidth: 560 }}>
-            Bannière, couleur, horaires, annonce, réseaux et produits à la une : la personnalisation arrive très bientôt dans votre espace.
+            Couleur, horaires, pause, annonce et réseaux : la personnalisation arrive très bientôt dans votre espace.
           </p>
         </Card>
-        : <ShopEditor key={ver} shop={shop.data} products={products}
-          onSaved={(data) => { setShop({ status: 'ok', data }); setVer(v => v + 1) }}
-          onBanner={(banner) => setShop(s => ({ status: 'ok', data: { ...s.data, banner } }))} />}
+        : <ShopEditor key={ver} shop={shop.data} vitrine={vit} products={products}
+          onSaved={(data) => { setShop({ status: 'ok', data }); setVer(v => v + 1) }} />}
       <PaymentSettings />
     </>
   )
 }
 
-function ShopEditor({ shop, onSaved, onBanner, products }) {
+// Mettre / retirer un produit à la une (vitrine, offres Business et Premium)
+async function toggleVitrineFeatured({ vitrine, setVitrine, notify, product }) {
+  const v = vitrine.status === 'ok' ? vitrine.data : null
+  if (!v) return
+  if (!v.brandingAllowed) { notify.error('Offre Business ou Premium', 'Les produits à la une font partie de la vitrine de ces offres.'); return }
+  const ids = v.featuredProductIds ?? []
+  const on = ids.includes(product.id)
+  const max = v.maxFeatured ?? MAX_FEATURED_DEFAULT
+  if (!on && ids.length >= max) { notify.error(`${max} produits à la une au maximum`, 'Retirez-en un avant d\'en ajouter un autre.'); return }
+  try {
+    const r = await proApi.post(`/dem-pro/products/${product.id}/featured`, { featured: !on })
+    setVitrine({ status: 'ok', data: r.data })
+    notify.success(on ? 'Retiré de la une' : 'Mis à la une', on ? null : 'Il apparaît en premier sur votre boutique.')
+  } catch (e) {
+    if (e?.response?.status === 403) notify.error('Offre Business ou Premium', errMsg(e))
+    else notify.error('Modification impossible', errMsg(e))
+  }
+}
+
+// Vitrine : bannière, message de bannière (accroche) et produits à la une —
+// le même réglage que dans l'application (/dem-pro/me/storefront).
+function VitrineSection({ vitrine: v, setVitrine, products }) {
+  const notify = useNotify()
+  const allowed = !!v.brandingAllowed
+  const max = v.maxFeatured ?? MAX_FEATURED_DEFAULT
+  const textMax = v.bannerTextMax ?? 60
+  const ids = v.featuredProductIds ?? []
+  const [text, setText] = useState(v.bannerText ?? '')
+  const [busy, setBusy] = useState(null) // 'banner' | 'text'
+  const fail = (title) => (e) => {
+    if (e?.response?.status === 403) notify.error('Offre Business ou Premium', errMsg(e))
+    else notify.error(title, errMsg(e))
+  }
+
+  const uploadBanner = async (f) => {
+    if (!f) return
+    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { notify.error('Format non pris en charge', 'Choisissez une photo JPG ou PNG.'); return }
+    if (f.size > 5 * 1024 * 1024) { notify.error('Image trop lourde', 'Choisissez une photo de moins de 5 Mo.'); return }
+    setBusy('banner')
+    try {
+      const fd = new FormData(); fd.append('file', f)
+      const r = await proApi.post('/dem-pro/me/storefront/banner', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+      setVitrine({ status: 'ok', data: r.data })
+      notify.success('Bannière en ligne')
+    } catch (e) { fail('Envoi impossible')(e) } finally { setBusy(null) }
+  }
+  const removeBanner = async () => {
+    setBusy('banner')
+    try { const r = await proApi.delete('/dem-pro/me/storefront/banner'); setVitrine({ status: 'ok', data: r.data }); notify.success('Bannière retirée') }
+    catch (e) { fail('Suppression impossible')(e) } finally { setBusy(null) }
+  }
+  const saveText = async () => {
+    setBusy('text')
+    try {
+      const r = await proApi.patch('/dem-pro/me/storefront', { bannerText: text.trim() })
+      setVitrine({ status: 'ok', data: r.data })
+      notify.success('Message enregistré')
+    } catch (e) { fail('Enregistrement impossible')(e) } finally { setBusy(null) }
+  }
+  const textDirty = text.trim() !== (v.bannerText ?? '')
+
+  return (
+    <Section title="Vitrine" text="Bannière, message et produits à la une en haut de votre boutique. Le même réglage que dans l'application DEM Pro.">
+      {!allowed && (
+        <div className="sp-readonly" role="note">
+          <Lock size={15} aria-hidden /> Réservé aux offres Business et Premium. <Link to="/compte" className="link">Voir mon offre</Link>
+        </div>
+      )}
+      <BannerDrop banner={v.banner ?? null} busy={busy === 'banner'} onPick={uploadBanner} onRemove={removeBanner} disabled={!allowed} />
+      <label className="field sp-text">
+        <span className="sp-text-label">Message de la bannière<span className="sp-count num" aria-hidden>{text.length}/{textMax}</span></span>
+        <input className="input" value={text} maxLength={textMax} disabled={!allowed} onChange={e => setText(e.target.value)} placeholder="Ex. La mode wax livrée chez vous" />
+      </label>
+      {allowed && textDirty && (
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Button variant="ghost" size="sm" onClick={() => setText(v.bannerText ?? '')} disabled={busy === 'text'}>Annuler</Button>
+          <Button size="sm" loading={busy === 'text'} onClick={saveText}>Enregistrer le message</Button>
+        </div>
+      )}
+      <div>
+        <div className="sp-text-label" style={{ marginBottom: 8 }}>Produits à la une <span className="sp-count num">{ids.length}/{max}</span></div>
+        {products.length === 0
+          ? <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Ajoutez d'abord des produits dans l'onglet Produits.</p>
+          : <div className="sp-featured">
+            {products.map(p => {
+              const on = ids.includes(p.id)
+              return (
+                <Chip key={p.id} selected={on} disabled={!allowed || (!on && ids.length >= max)} icon={on ? Star : undefined}
+                  onClick={() => toggleVitrineFeatured({ vitrine: { status: 'ok', data: v }, setVitrine, notify, product: p })}>
+                  {p.name}
+                </Chip>
+              )
+            })}
+          </div>}
+      </div>
+    </Section>
+  )
+}
+
+function ShopEditor({ shop, vitrine, onSaved, products }) {
   const { user } = useProAuth()
   const notify = useNotify()
   const [initial] = useState(() => toDraft(shop))
-  const banner = shop.banner ?? null
+  const banner = vitrine?.brandingAllowed ? vitrine?.banner ?? null : null
+  const tagline = vitrine?.brandingAllowed ? vitrine?.bannerText ?? null : null
+  const featuredIds = vitrine?.featuredProductIds ?? []
   const [draft, setDraft] = useState(initial)
   const [saving, setSaving] = useState(false)
   const [readOnly, setReadOnly] = useState(false)
-  const [bannerBusy, setBannerBusy] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
   const set = (k, v) => setDraft(d => ({ ...d, [k]: v }))
   const dirty = !same(draft, initial)
@@ -503,34 +606,12 @@ function ShopEditor({ shop, onSaved, onBanner, products }) {
       onSaved(r.data?.shop ?? r.data)
     } catch (e) {
       if (e?.response?.status === 403) { setReadOnly(true); notify.error('Modification réservée', 'Seuls le responsable du compte et les gérants peuvent modifier la boutique.') }
-      else if (errCode(e) === 'FEATURED_PRODUCT_UNKNOWN') notify.error('Produit à la une introuvable', 'Un des produits choisis a été supprimé. Mettez à jour la sélection.')
       else if (errCode(e) === 'WHATSAPP_REQUIRED') notify.error('Numéro WhatsApp manquant', 'Ajoutez le numéro avant de l\'afficher sur votre boutique.')
       else notify.error('Enregistrement impossible', errMsg(e))
     } finally { setSaving(false) }
   }
 
-  const uploadBanner = async (f) => {
-    if (!f) return
-    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { notify.error('Format non pris en charge', 'Choisissez une photo JPG ou PNG.'); return }
-    if (f.size > 5 * 1024 * 1024) { notify.error('Image trop lourde', 'Choisissez une photo de moins de 5 Mo.'); return }
-    setBannerBusy(true)
-    try {
-      const fd = new FormData(); fd.append('file', f)
-      const r = await proApi.post('/dem-pro/me/shop/banner', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
-      onBanner((r.data?.shop ?? r.data)?.banner ?? URL.createObjectURL(f))
-      notify.success('Bannière en ligne')
-    } catch (e) {
-      if (e?.response?.status === 403) setReadOnly(true)
-      notify.error('Envoi impossible', errMsg(e))
-    } finally { setBannerBusy(false) }
-  }
-  const removeBanner = async () => {
-    setBannerBusy(true)
-    try { await proApi.delete('/dem-pro/me/shop/banner'); onBanner(null); notify.success('Bannière retirée') }
-    catch (e) { notify.error('Suppression impossible', errMsg(e)) } finally { setBannerBusy(false) }
-  }
-
-  const preview = <ShopPreview draft={draft} banner={banner} user={user} products={products} />
+  const preview = <ShopPreview draft={draft} banner={banner} tagline={tagline} featuredIds={featuredIds} user={user} products={products} />
 
   return (
     <>
@@ -546,9 +627,7 @@ function ShopEditor({ shop, onSaved, onBanner, products }) {
           </Section>
 
           {/* 2. Identité */}
-          <Section title="Identité" text="La bannière et les textes en haut de votre boutique. Le logo est la photo de votre compte.">
-            <BannerDrop banner={banner} busy={bannerBusy} onPick={uploadBanner} onRemove={removeBanner} disabled={readOnly} />
-            <TextField label="Accroche" k="tagline" draft={draft} set={set} placeholder="Ex. La mode wax livrée chez vous" />
+          <Section title="Présentation" text="Les textes sous le nom de votre boutique. Bannière, message et produits à la une se règlent dans la vitrine.">
             <TextField label="Description" k="description" draft={draft} set={set} multiline placeholder="Présentez votre boutique en quelques phrases." />
             <TextField label="Quartier affiché" k="area" draft={draft} set={set} placeholder="Ex. Médina, Dakar" icon={MapPin} />
           </Section>
@@ -591,24 +670,6 @@ function ShopEditor({ shop, onSaved, onBanner, products }) {
               <label className="field"><span>TikTok</span><input className="input" value={draft.tiktok ?? ''} onChange={e => set('tiktok', e.target.value)} placeholder="@maboutique" /></label>
               <label className="field"><span>Facebook</span><input className="input" value={draft.facebook ?? ''} onChange={e => set('facebook', e.target.value)} placeholder="Nom de la page" /></label>
             </div>
-          </Section>
-
-          {/* 7. À la une */}
-          <Section title="Produits à la une" text={`Jusqu'à ${MAX_FEATURED} produits affichés en premier. ${draft.featuredProductIds.length}/${MAX_FEATURED} choisis.`}>
-            {products.length === 0
-              ? <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Ajoutez d'abord des produits dans l'onglet Produits.</p>
-              : <div className="sp-featured">
-                {products.map(p => {
-                  const on = draft.featuredProductIds.includes(p.id)
-                  const full = !on && draft.featuredProductIds.length >= MAX_FEATURED
-                  return (
-                    <Chip key={p.id} selected={on} disabled={full} icon={on ? Star : undefined}
-                      onClick={() => set('featuredProductIds', on ? draft.featuredProductIds.filter(id => id !== p.id) : [...draft.featuredProductIds, p.id])}>
-                      {p.name}
-                    </Chip>
-                  )
-                })}
-              </div>}
           </Section>
 
           {/* 8. Affichage */}
@@ -767,12 +828,12 @@ function openStatus(hours, now) {
   return { open: false, text: 'Fermé aujourd\'hui' }
 }
 
-function ShopPreview({ draft, banner, user, products }) {
+function ShopPreview({ draft, banner, tagline, featuredIds, user, products }) {
   const [now] = useState(() => Date.now())
   const accent = (ACCENTS[draft.accent] ?? ACCENTS.dem)[1]
   const name = user?.proBusinessName || user?.name || 'Ma boutique'
   const status = draft.open ? openStatus(draft.hours, now) : null
-  const featured = draft.featuredProductIds.map(id => products.find(p => p.id === id)).filter(Boolean)
+  const featured = (featuredIds ?? []).map(id => products.find(p => p.id === id)).filter(Boolean)
   const shown = (featured.length ? featured : products).slice(0, 4)
   return (
     <div className="sp-phone" style={{ '--sp-accent': accent }}>
@@ -784,7 +845,7 @@ function ShopPreview({ draft, banner, user, products }) {
           <span className="sp-pv-logo" style={user?.avatar ? { backgroundImage: `url(${user.avatar})` } : undefined}>{!user?.avatar && name.charAt(0).toUpperCase()}</span>
           <div className="sp-pv-name">{name}</div>
           <div className="sp-pv-partner">Partenaire DEM Pro</div>
-          {draft.tagline && <div className="sp-pv-tagline">{draft.tagline}</div>}
+          {tagline && <div className="sp-pv-tagline">{tagline}</div>}
           {(draft.area || status) && (
             <div className="sp-pv-meta">
               {draft.area && <span><MapPin size={11} aria-hidden /> {draft.area}</span>}
