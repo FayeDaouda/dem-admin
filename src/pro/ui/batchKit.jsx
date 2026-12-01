@@ -7,7 +7,7 @@ import MapBaseLayer from '../../components/MapBaseLayer'
 import proApi from '../lib/proApi'
 import { BATCH_STATUS, STOP_STATUS } from './batch'
 
-// Tournées groupées : badges de statut et carte (retrait, arrêts numérotés,
+// Livraisons groupées : badges de statut et carte (retrait, arrêts numérotés,
 // coursier). Constantes et calculs : batch.js.
 
 function Badge({ s, fallback }) {

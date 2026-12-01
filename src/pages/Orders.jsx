@@ -409,7 +409,7 @@ export default function Orders() {
                   <Badge status={detail.orderType} />
                   <Badge status={detail.status} />
                   {detail.status === 'DELIVERED' && <Badge status={detail.paymentStatus ?? 'PENDING'} />}
-                  {detail.batchOrderId && <span style={pill}>Tournée DEM Pro</span>}
+                  {detail.batchOrderId && <span style={pill}>Livraison groupée DEM Pro</span>}
                   {/* Code de retrait DEM Pro : donné par la boutique, ou retrait sans code */}
                   {detail.pickupCode?.verified && <span style={pill}>Code de retrait donné</span>}
                   {detail.pickupCode?.skipped && (

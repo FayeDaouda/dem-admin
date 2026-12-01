@@ -285,8 +285,8 @@ function MemberProfile() {
   const { user, member, memberRole, logout } = useProAuth()
   const manager = memberRole === 'MANAGER'
   const can = manager
-    ? ['Créer et suivre les livraisons et tournées', 'Confirmer les commandes reçues', 'Gérer le catalogue et les adresses', 'Dashboard : ventes, livraisons, activité', 'Clients et solde du wallet (consultation)']
-    : ['Créer et suivre les livraisons et tournées', 'Confirmer les commandes reçues', 'Gérer le catalogue et les adresses']
+    ? ['Créer et suivre les livraisons simples et groupées', 'Confirmer les commandes reçues', 'Gérer le catalogue et les adresses', 'Dashboard : ventes, livraisons, activité', 'Clients et solde du wallet (consultation)']
+    : ['Créer et suivre les livraisons simples et groupées', 'Confirmer les commandes reçues', 'Gérer le catalogue et les adresses']
   return (
     <>
       <Section title="Votre accès" description="Vous êtes connecté avec votre propre numéro au compte de la boutique.">

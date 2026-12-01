@@ -14,7 +14,7 @@ import {
 } from '../ui/batch'
 import '../styles/batch.css'
 
-// Tournées groupées : la même liste que l'app (GET /dem-pro/batch, 50 plus
+// Livraisons groupées : la même liste que l'app (GET /dem-pro/batch, 50 plus
 // récentes), filtrable ; le suivi s'ouvre dans un panneau latéral (?id=…)
 // — GET /dem-pro/batch/:id, annulation DELETE /dem-pro/batch/:id.
 
@@ -37,6 +37,7 @@ const match = (b, f) => f === 'toutes' ? true
 const stamp = (d) => !d ? '' : dakarDay(d) === dakarDay(Date.now()) ? timeOnly(d) : dateTime(d)
 const delivered = (b) => (b.orders ?? []).filter(o => o.status === 'DELIVERED').length
 const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`
+const pluralGroupee = (n) => `${n} livraison${n > 1 ? 's' : ''} groupée${n > 1 ? 's' : ''}`
 
 async function copyTrackingLink(id, notify) {
   try {
@@ -72,7 +73,7 @@ export default function Batches() {
       const res = await proApi.get('/dem-pro/batch')
       if (n !== seq.current) return
       const list = Array.isArray(res.data) ? res.data : []
-      // Tournées dont le statut ou l'avancement a changé : surlignées une fois
+      // Livraisons groupées dont le statut ou l'avancement a changé : surlignées une fois
       const sig = (b) => `${b.status}:${delivered(b)}`
       if (prev.current) {
         const changed = list.filter(b => prev.current.has(b.id) && prev.current.get(b.id) !== sig(b)).map(b => b.id)
@@ -101,9 +102,9 @@ export default function Batches() {
 
   const total = batches?.length ?? 0
   const activeCount = (batches ?? []).filter(b => match(b, 'en-cours')).length
-  const description = !batches ? 'Chargement de vos tournées…'
-    : total === 0 ? 'Un seul coursier, plusieurs destinataires : vos tournées apparaîtront ici et dans l\'application.'
-    : `${plural(total, 'tournée')} · ${activeCount} en cours`
+  const description = !batches ? 'Chargement de vos livraisons groupées…'
+    : total === 0 ? 'Un seul coursier, plusieurs destinataires : vos livraisons groupées apparaîtront ici et dans l\'application.'
+    : `${pluralGroupee(total)} · ${activeCount} en cours`
 
   const open = (id) => { setMenuId(null); setParam({ id }) }
 
@@ -128,13 +129,13 @@ export default function Batches() {
     <div className="dl bt">
       <PageHeader
         eyebrow="Livraisons"
-        title={<>Tournées groupées<span className="dot">.</span></>}
+        title={<>Livraisons groupées<span className="dot">.</span></>}
         description={description}
-        actions={<Button icon={Plus} onClick={() => navigate('/tournees/nouvelle')}>Nouvelle tournée</Button>}
+        actions={<Button icon={Plus} onClick={() => navigate('/tournees/nouvelle')}>Nouvelle livraison groupée</Button>}
       />
 
       <Card className="dl-card" style={{ padding: 0 }}>
-        <div className="dl-tabs" role="tablist" aria-label="Filtrer les tournées">
+        <div className="dl-tabs" role="tablist" aria-label="Filtrer les livraisons groupées">
           {FILTERS.map(([k, label]) => (
             <button key={k} role="tab" aria-selected={filter === k} className="dl-tab"
               onClick={() => setParam({ filtre: k === 'toutes' ? null : k })}>
@@ -148,23 +149,23 @@ export default function Batches() {
           <label className="dl-search">
             <Search size={16} aria-hidden />
             <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)}
-              placeholder="Référence, destinataire, adresse, coursier…" aria-label="Rechercher une tournée" />
+              placeholder="Référence, destinataire, adresse, coursier…" aria-label="Rechercher une livraison groupée" />
           </label>
         </div>
 
         {failed ? (
-          <ErrorState title="Impossible de charger vos tournées" onRetry={retry} />
+          <ErrorState title="Impossible de charger vos livraisons groupées" onRetry={retry} />
         ) : !batches ? (
           <div style={{ padding: 20, display: 'grid', gap: 10 }} aria-busy="true">
             {[0, 1, 2, 3, 4].map(i => <Skeleton key={i} h={52} />)}
           </div>
         ) : list.length === 0 ? (
           total === 0 ? (
-            <Empty icon={Route} title="Pas encore de tournée"
+            <Empty icon={Route} title="Pas encore de livraison groupée"
               text="Livrez 2 à 5 clients en une seule course : un coursier récupère tous les colis chez vous et les livre l'un après l'autre."
-              action={<Button icon={Plus} onClick={() => navigate('/tournees/nouvelle')}>Créer une tournée</Button>} />
+              action={<Button icon={Plus} onClick={() => navigate('/tournees/nouvelle')}>Créer une livraison groupée</Button>} />
           ) : (
-            <Empty icon={Search} title="Aucune tournée ne correspond" text="Aucun résultat pour ces filtres."
+            <Empty icon={Search} title="Aucune livraison groupée ne correspond" text="Aucun résultat pour ces filtres."
               action={<Button variant="ghost" size="sm" onClick={() => { setQ(''); setParam({ filtre: null }) }}>Effacer les filtres</Button>} />
           )
         ) : (
@@ -213,7 +214,7 @@ export default function Batches() {
               </thead>
               <tbody>
                 {list.map(b => (
-                  <tr key={b.id} tabIndex={0} aria-label={`Tournée ${shortRef(b.id)}, ${plural(b.orders?.length ?? 0, 'arrêt')}`}
+                  <tr key={b.id} tabIndex={0} aria-label={`Livraison groupée ${shortRef(b.id)}, ${plural(b.orders?.length ?? 0, 'arrêt')}`}
                     className={`dl-row ${openId === b.id ? 'is-open' : ''} ${flash.has(b.id) ? 'flash' : ''}`}
                     onClick={() => open(b.id)}
                     onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(b.id) }}>
@@ -237,8 +238,8 @@ export default function Batches() {
             </table>
 
             <div className="dl-pager">
-              <span className="num">{plural(list.length, 'tournée')}</span>
-              {total >= 50 && <span>Les 50 tournées les plus récentes</span>}
+              <span className="num">{pluralGroupee(list.length)}</span>
+              {total >= 50 && <span>Les 50 livraisons groupées les plus récentes</span>}
             </div>
           </>
         )}
@@ -279,7 +280,7 @@ function RowMenu({ batch: b, open, onToggle, onDetail, onRepeat, onCancel }) {
           <button role="menuitem" type="button" onClick={onRepeat}><Repeat size={15} aria-hidden /> Recommander</button>
           {canCancel && <>
             <span className="dl-menu-sep" aria-hidden />
-            <button role="menuitem" type="button" className="danger" onClick={onCancel}><Ban size={15} aria-hidden /> Annuler la tournée</button>
+            <button role="menuitem" type="button" className="danger" onClick={onCancel}><Ban size={15} aria-hidden /> Annuler la livraison groupée</button>
           </>}
         </div>
       )}
@@ -287,7 +288,7 @@ function RowMenu({ batch: b, open, onToggle, onDetail, onRepeat, onCancel }) {
   )
 }
 
-// ── Suivi d'une tournée ─────────────────────────────────────────────────────
+// ── Suivi d'une livraison groupée ─────────────────────────────────────────────────────
 function BatchDrawer({ id, onClose, onChanged, onRepeat }) {
   const notify = useNotify()
   const [batch, setBatch] = useState(null)
@@ -300,12 +301,12 @@ function BatchDrawer({ id, onClose, onChanged, onRepeat }) {
       const res = await proApi.get(`/dem-pro/batch/${id}`)
       setBatch(res.data ?? null)
       setFailed(null)
-    } catch (e) { setFailed(e?.response?.status === 404 ? 'Cette tournée est introuvable.' : errMsg(e, 'Vérifiez votre connexion puis réessayez.')) }
+    } catch (e) { setFailed(e?.response?.status === 404 ? 'Cette livraison groupée est introuvable.' : errMsg(e, 'Vérifiez votre connexion puis réessayez.')) }
   }, [id])
   useEffect(() => { load() }, [load]) // remis à zéro par key={id}
   useLiveRefresh(load)
 
-  // Position du coursier : relue toutes les 20 s pendant la tournée (comme
+  // Position du coursier : relue toutes les 20 s pendant la livraison groupée (comme
   // l'app), onglet visible seulement
   const live = batch && ['ACCEPTED', 'IN_PROGRESS'].includes(batch.status)
   useEffect(() => {
@@ -331,16 +332,16 @@ function BatchDrawer({ id, onClose, onChanged, onRepeat }) {
   const firstPicked = stops.map(o => o.pickedUpAt).filter(Boolean).sort()[0]
   const lastDelivered = stops.map(o => o.deliveredAt).filter(Boolean).sort().at(-1)
   const steps = b ? [
-    { label: 'Tournée créée', at: b.createdAt, done: true },
+    { label: 'Livraison groupée créée', at: b.createdAt, done: true },
     ...(b.scheduledAt ? [{ label: `Programmée pour le ${dateTime(b.scheduledAt)}`, at: null, done: true }] : []),
     { label: driver?.name ? `Coursier trouvé · ${driver.name}` : 'Coursier trouvé', at: firstAccepted, done: !!firstAccepted || ['ACCEPTED', 'IN_PROGRESS', 'COMPLETED'].includes(b.status) },
     { label: 'Colis récupérés', at: firstPicked, done: !!firstPicked || ['IN_PROGRESS', 'COMPLETED'].includes(b.status) },
     { label: `Livraisons · ${done} sur ${stops.length}`, at: done ? lastDelivered : null, done: done > 0 },
-    { label: 'Tournée terminée', at: b.status === 'COMPLETED' ? lastDelivered : null, done: b.status === 'COMPLETED' },
+    { label: 'Livraison groupée terminée', at: b.status === 'COMPLETED' ? lastDelivered : null, done: b.status === 'COMPLETED' },
   ] : []
   const cancelledAt = stops.map(o => o.cancelledAt).filter(Boolean).sort()[0]
   const timeline = b?.status === 'CANCELLED'
-    ? [...steps.filter(s => s.done), { label: 'Tournée annulée', at: cancelledAt, done: true, danger: true }]
+    ? [...steps.filter(s => s.done), { label: 'Livraison groupée annulée', at: cancelledAt, done: true, danger: true }]
     : steps
 
   const mapStops = stops.map(o => (o.deliveryLatitude != null
@@ -353,11 +354,11 @@ function BatchDrawer({ id, onClose, onChanged, onRepeat }) {
   const total = batchTotal(b)
 
   return (
-    <Drawer open={!!id} onClose={onClose} width={580} label="Suivi de la tournée">
+    <Drawer open={!!id} onClose={onClose} width={580} label="Suivi de la livraison groupée">
       <div className="dl-dhead">
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="dl-dref">
-            <span className="label-caps">Tournée</span>
+            <span className="label-caps">Livraison groupée</span>
             <span className="mono">{shortRef(id)}</span>
             <IconButton icon={Copy} label="Copier la référence" size="sm" variant="plain" onClick={copyRef} />
           </div>
@@ -368,7 +369,7 @@ function BatchDrawer({ id, onClose, onChanged, onRepeat }) {
       </div>
 
       <div className="scroll-y dl-dbody">
-        {failed ? <ErrorState compact title="Impossible de charger cette tournée" text={failed} onRetry={load} />
+        {failed ? <ErrorState compact title="Impossible de charger cette livraison groupée" text={failed} onRetry={load} />
           : !b ? <div style={{ padding: 24, display: 'grid', gap: 14 }}><Skeleton h={220} /><Skeleton h={120} /><Skeleton h={180} /></div>
           : (
             <>
@@ -385,7 +386,7 @@ function BatchDrawer({ id, onClose, onChanged, onRepeat }) {
               {b.status === 'IN_PROGRESS' && (
                 <div className="bt-note" role="note">
                   <Info size={15} aria-hidden />
-                  <span>Les colis sont récupérés : la tournée ne peut plus être annulée ici. Pour un problème, contactez le <a className="link" href={HELP_URL} target="_blank" rel="noreferrer">service client</a>.</span>
+                  <span>Les colis sont récupérés : la livraison groupée ne peut plus être annulée ici. Pour un problème, contactez le <a className="link" href={HELP_URL} target="_blank" rel="noreferrer">service client</a>.</span>
                 </div>
               )}
 
@@ -464,7 +465,7 @@ function BatchDrawer({ id, onClose, onChanged, onRepeat }) {
 
       {b && (
         <div className="dl-dfoot">
-          {cancellable && <button type="button" className="dl-cancel-link" onClick={() => setCancelOpen(true)}>Annuler la tournée</button>}
+          {cancellable && <button type="button" className="dl-cancel-link" onClick={() => setCancelOpen(true)}>Annuler la livraison groupée</button>}
           {b.status === 'IN_PROGRESS' && <Button variant="ghost" size="sm" icon={MessageCircle} href={HELP_URL} target="_blank" rel="noreferrer">Service client</Button>}
           <div style={{ flex: 1 }} />
           {canCall && <Button variant="ghost" size="sm" icon={Phone} href={`tel:${driver.phone}`} className="dl-hide-xs">Appeler le coursier</Button>}
@@ -487,17 +488,17 @@ function CancelModal({ open, batch, onClose, onDone }) {
     setBusy(true)
     try {
       await proApi.delete(`/dem-pro/batch/${batch.id}`, { data: { reason, ...(reason === 'OTHER' && note.trim() ? { note: note.trim().slice(0, 200) } : {}) } })
-      notify.success('Tournée annulée', accepted ? 'Le coursier est prévenu.' : 'Les livraisons non effectuées sont annulées.')
+      notify.success('Livraison groupée annulée', accepted ? 'Le coursier est prévenu.' : 'Les livraisons non effectuées sont annulées.')
       window.dispatchEvent(new CustomEvent('dem-pro:refresh'))
       onDone()
     } catch (e) { notify.error('Annulation impossible', errMsg(e)) } finally { setBusy(false) }
   }
   return (
-    <Modal open={open} onClose={onClose} title="Annuler cette tournée ?"
-      subtitle={accepted ? 'Un coursier est en route vers votre point de retrait : il sera prévenu.' : 'Toutes les livraisons de cette tournée seront annulées.'}
+    <Modal open={open} onClose={onClose} title="Annuler cette livraison groupée ?"
+      subtitle={accepted ? 'Un coursier est en route vers votre point de retrait : il sera prévenu.' : 'Tous les arrêts seront annulés.'}
       footer={<>
-        <Button variant="ghost" onClick={onClose}>Garder la tournée</Button>
-        <Button variant="danger" loading={busy} onClick={submit}>Annuler la tournée</Button>
+        <Button variant="ghost" onClick={onClose}>Garder la livraison groupée</Button>
+        <Button variant="danger" loading={busy} onClick={submit}>Annuler la livraison groupée</Button>
       </>}>
       <fieldset className="dl-reasons">
         <legend className="label-caps" style={{ marginBottom: 10 }}>Motif</legend>

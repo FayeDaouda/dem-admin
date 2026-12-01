@@ -19,9 +19,9 @@ import { Spinner } from './ui'
 const PAGES = [
   { title: 'Tableau de bord', to: '/', icon: LayoutDashboard, area: 'dashboard', words: 'accueil' },
   { title: 'Nouvelle livraison', to: '/livraisons/nouvelle', icon: Plus, key: 'N', words: 'creer envoyer colis course' },
-  { title: 'Nouvelle tournée', to: '/tournees/nouvelle', icon: Plus, key: 'T', words: 'creer plusieurs colis groupee' },
+  { title: 'Nouvelle livraison groupée', to: '/tournees/nouvelle', icon: Plus, key: 'T', words: 'creer plusieurs colis groupee' },
   { title: 'Livraisons', to: '/livraisons', icon: Bike, words: 'courses historique suivi' },
-  { title: 'Tournées', to: '/tournees', icon: RouteIcon, words: 'groupees' },
+  { title: 'Livraisons groupées', to: '/tournees', icon: RouteIcon, words: 'groupees' },
   { title: 'Commandes reçues', to: '/commandes', icon: Inbox, words: 'demandes lien boutique accepter' },
   { title: 'Boutique · produits', to: '/boutique', icon: Store, words: 'catalogue articles lien' },
   { title: 'Boutique · apparence', to: '/boutique?onglet=apparence', icon: Palette, words: 'couleur logo banniere' },

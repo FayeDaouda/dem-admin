@@ -293,7 +293,7 @@ function DeleteDriverModal({ driver, onClose, onDone }) {
         {mode === 'hard' && (
           <>
             <p style={{ color: 'var(--danger)', fontSize: 13, marginBottom: 14, fontWeight: 600 }}>
-              Action irréversible : {label} et tout son historique (commandes, notes, transactions wallet, tournées, parrainages) seront définitivement effacés.
+              Action irréversible : {label} et tout son historique (commandes, notes, transactions wallet, livraisons groupées, parrainages) seront définitivement effacés.
             </p>
             <label style={{ display: 'block', fontSize: 12, color: 'var(--text-muted)', marginBottom: 6 }}>
               Tapez le numéro <strong>{driver.phone}</strong> pour confirmer :

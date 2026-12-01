@@ -7,7 +7,7 @@ import InfoTip from '../components/InfoTip'
 
 // Promotion « prix unique » de la page Tarifs — tant qu'elle est active,
 // chaque course (Normale ou Express, sans majoration heure de pointe) et
-// chaque arrêt de tournée coûte le même montant au client. La matrice zones
+// chaque arrêt de livraison groupée coûte le même montant au client. La matrice zones
 // en dessous n'est jamais modifiée : désactiver (ou atteindre la date de fin)
 // fait revenir automatiquement aux prix normaux. Endpoints /admin/flat-promo
 // (lecture SUPER/FINANCE/AE, écriture SUPER uniquement).
@@ -87,7 +87,7 @@ export default function FlatPromoSection() {
 
       <p style={{ color: 'var(--text-muted)', fontSize: 12, marginBottom: 14, maxWidth: 640 }}>
         Quand elle est activée, <b>chaque course coûte le même prix au client</b>, quelle que soit la distance :
-        course Normale ou Express (sans majoration heure de pointe) et chaque arrêt d'une tournée groupée.
+        course Normale ou Express (sans majoration heure de pointe) et chaque arrêt d'une livraison groupée.
         Le coursier touche le montant moins {data.demFee} F, DEM garde {data.demFee} F.
         La grille des zones ci-dessous n'est pas modifiée : en désactivant, on revient aux prix normaux.
       </p>
