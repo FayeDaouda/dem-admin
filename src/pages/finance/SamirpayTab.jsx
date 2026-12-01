@@ -63,6 +63,7 @@ export default function SamirpayTab() {
   const [manualReview, setManualReview] = useState(null)
   const [orphans, setOrphans]           = useState(null)
   const [collections, setCollections]   = useState(null)
+  const [orangeMerchant, setOrangeMerchant] = useState(null)
   const [refunds, setRefunds]           = useState(null)
   const [duplicates, setDuplicates]     = useState(null)
   const [linkRefunds, setLinkRefunds]   = useState(null)
@@ -88,6 +89,7 @@ export default function SamirpayTab() {
       setManualReview(reviewRes.data.cashouts ?? [])
       setOrphans(orphansRes.data)
       setCollections(collectionsRes.data?.byOperator ?? null)
+      setOrangeMerchant(collectionsRes.data?.orangeMerchant ?? null)
       setRefunds(refundsRes.data?.refunds ?? [])
       setDuplicates(refundsRes.data?.duplicates ?? [])
       setLinkRefunds(refundsRes.data?.linkRefunds ?? [])
@@ -352,6 +354,22 @@ export default function SamirpayTab() {
                 )}
               </div>
             ))}
+          </div>
+        )}
+        {/* Hors SamirPay : paiements Orange Money direct et mini-app Max it,
+            encaissés sur le compte marchand Orange (remboursés via SamirPay) */}
+        {orangeMerchant && orangeMerchant.count > 0 && (
+          <div style={{ marginTop: 16, padding: '12px 14px', borderRadius: 'var(--radius-sm)', background: 'rgba(255,121,0,0.07)' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Compte marchand Orange (hors SamirPay)</div>
+            <div style={{ fontSize: 22, fontWeight: 800 }}>{formatF(orangeMerchant.orders)}</div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+              {orangeMerchant.count} paiement{orangeMerchant.count > 1 ? 's' : ''} Orange Money direct et mini-app Max it, encaissé{orangeMerchant.count > 1 ? 's' : ''} sur le compte marchand Orange, pas chez SamirPay.
+            </div>
+            {orangeMerchant.toRefund > 0 && (
+              <div style={{ fontSize: 11, color: '#e53e3e', marginTop: 2 }}>
+                dont {formatF(orangeMerchant.toRefund)} de commandes annulées, remboursées automatiquement sur Orange Money depuis le solde SamirPay
+              </div>
+            )}
           </div>
         )}
       </div>
