@@ -13,11 +13,11 @@ import { BatchMap } from '../ui/batchKit'
 import { MAX_STOPS, MIN_STOPS, PKG_TYPES, batchTotal, sortedStops, stopTotal } from '../ui/batch'
 import '../styles/batch.css'
 
-// Nouvelle tournée groupée : un point de retrait, 2 à 5 destinataires, un
+// Nouvelle livraison groupée : un point de retrait, 2 à 5 destinataires, un
 // seul coursier. Même création que l'app (POST /dem-pro/batch, voir
 // dem_pro_batch_create_screen.dart). Le prix est calculé par le serveur à
 // la création, arrêt par arrêt (distance depuis le retrait) : il s'affiche
-// sur l'écran de confirmation. ?dupliquer=ID : reprise d'une tournée.
+// sur l'écran de confirmation. ?dupliquer=ID : reprise d'une livraison groupée.
 
 let uid = 0
 const newStop = () => ({ key: `s${++uid}`, address: '', lat: null, lng: null, name: '', phone: '', landmark: '', pkg: 'small', fragile: false, detail: '' })
@@ -91,7 +91,7 @@ export default function NewBatch() {
         ...parseDescription(o.description),
       })))
       if (b.notes) setNotes(b.notes)
-    }).catch(() => notify.error('Tournée introuvable', 'Impossible de reprendre cette tournée.'))
+    }).catch(() => notify.error('Livraison groupée introuvable', 'Impossible de reprendre cette livraison groupée.'))
   }, [dupId, notify])
 
   // Recommander : même point de retrait si c'est une adresse enregistrée
@@ -178,7 +178,7 @@ export default function NewBatch() {
         }),
       })
       setCreated(res.data)
-      notify.success(res.data?.scheduledAt ? 'Tournée programmée' : 'Tournée lancée',
+      notify.success(res.data?.scheduledAt ? 'Livraison groupée programmée' : 'Livraison groupée lancée',
         res.data?.scheduledAt ? 'Elle partira à l\'heure choisie.' : 'Nous cherchons un coursier proche. Vous serez prévenu en direct.')
       window.dispatchEvent(new CustomEvent('dem-pro:refresh'))
       window.scrollTo({ top: 0 })
@@ -186,7 +186,7 @@ export default function NewBatch() {
       if (e?.response?.data?.code === 'DEM_PRO_PLAN_REQUIRED') {
         setPlanBlocked(errMsg(e))
         notify.error('Offre requise', `${errMsg(e)} Choisissez une offre dans Compte.`)
-      } else notify.error('Tournée non créée', errMsg(e))
+      } else notify.error('Livraison groupée non créée', errMsg(e))
     } finally { setSubmitting(false) }
   }
 
@@ -202,16 +202,16 @@ export default function NewBatch() {
   const departLabel = when === 'now' ? 'Dès maintenant'
     : scheduledAt ? new Date(dakarInputToISO(scheduledAt)).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ })
     : <span className="muted">À programmer</span>
-  const submitLabel = `${when === 'later' ? 'Programmer la tournée' : 'Lancer la tournée'} · ${stops.length} arrêts`
+  const submitLabel = `${when === 'later' ? 'Programmer la livraison groupée' : 'Lancer la livraison groupée'} · ${stops.length} arrêts`
   const mapHint = stops[active] ? `Cliquez sur la carte pour placer l'arrêt ${active + 1}` : null
 
   return (
     <div className="nd bt-new">
       <PageHeader
-        eyebrow="Tournées groupées"
-        title={<>{dupFrom ? 'Recommander la tournée' : 'Nouvelle tournée'}<span className="dot">.</span></>}
+        eyebrow="Livraisons groupées"
+        title={<>{dupFrom ? 'Recommander la livraison groupée' : 'Nouvelle livraison groupée'}<span className="dot">.</span></>}
         description={dupFrom
-          ? `Mêmes destinataires que la tournée du ${dateTime(dupFrom.createdAt)}. Vérifiez puis lancez-la.`
+          ? `Mêmes destinataires que la livraison groupée du ${dateTime(dupFrom.createdAt)}. Vérifiez puis lancez-la.`
           : 'Un seul coursier récupère tous les colis à votre point de retrait et les livre l\'un après l\'autre, de 2 à 5 destinataires.'}
         actions={<Button variant="ghost" to="/tournees">Annuler</Button>}
       />
@@ -230,9 +230,9 @@ export default function NewBatch() {
       <div className="nd-grid">
         <div className="card nd-form">
           {/* 1. Retrait */}
-          <Section title="Point de retrait" hint="Le coursier y récupère tous les colis de la tournée">
+          <Section title="Point de retrait" hint="Le coursier y récupère tous les colis de la livraison groupée">
             {!addresses ? <Skeleton h={64} /> : addresses.length === 0 ? (
-              <p className="muted nd-help">Ajoutez une adresse de retrait dans <a className="link" href="#" onClick={(e) => { e.preventDefault(); navigate('/compte') }}>Compte</a> pour lancer une tournée.</p>
+              <p className="muted nd-help">Ajoutez une adresse de retrait dans <a className="link" href="#" onClick={(e) => { e.preventDefault(); navigate('/compte') }}>Compte</a> pour lancer une livraison groupée.</p>
             ) : (
               <>
                 <div className="nd-picks" role="radiogroup" aria-label="Point de retrait">
@@ -273,7 +273,7 @@ export default function NewBatch() {
                 <span className="muted">{MAX_STOPS - stops.length} de plus possible{MAX_STOPS - stops.length > 1 ? 's' : ''}</span>
               </button>
             ) : (
-              <p className="muted nd-help"><Info size={13} aria-hidden style={{ verticalAlign: '-2px' }} /> 5 destinataires au plus par tournée. Pour plus de colis, lancez une deuxième tournée.</p>
+              <p className="muted nd-help"><Info size={13} aria-hidden style={{ verticalAlign: '-2px' }} /> 5 destinataires au plus par livraison groupée. Pour plus de colis, lancez une deuxième livraison groupée.</p>
             )}
           </Section>
 
@@ -302,7 +302,7 @@ export default function NewBatch() {
         </div>
 
         {/* Résumé collant */}
-        <aside className="nd-summary" aria-label="Résumé de la tournée">
+        <aside className="nd-summary" aria-label="Résumé de la livraison groupée">
           <div className="card nd-sum-card">
             <div className="nd-map bt-map">
               <BatchMap pickup={pickupOk ? pickup : null}
@@ -358,7 +358,7 @@ export default function NewBatch() {
       {/* Mobile : bouton toujours à portée */}
       <div className="nd-mbar">
         <div className="nd-mbar-total">
-          <span className="label-caps">Tournée</span>
+          <span className="label-caps">Livraison groupée</span>
           <span className="num">{stops.length} arrêts</span>
         </div>
         <Button arrow="right" loading={submitting} disabled={submitting || (triedSubmit && !ready)} onClick={submit}>
@@ -497,8 +497,8 @@ function Created({ batch, onNew, onTrack }) {
         <div className="bt-done-head" ref={ref} tabIndex={-1}>
           <span className="bt-done-ico" aria-hidden>{later ? <CalendarClock size={22} /> : <CircleCheck size={22} />}</span>
           <div>
-            <p className="eyebrow" style={{ margin: '0 0 10px' }}>Tournée groupée</p>
-            <h1 className="page-title">{later ? 'Tournée programmée' : 'Tournée lancée'}<span className="dot">.</span></h1>
+            <p className="eyebrow" style={{ margin: '0 0 10px' }}>Livraison groupée</p>
+            <h1 className="page-title">{later ? 'Livraison groupée programmée' : 'Livraison groupée lancée'}<span className="dot">.</span></h1>
             <p className="muted" style={{ margin: '6px 0 0', fontSize: 14.5 }}>
               {later ? `Le coursier passera le ${dateTime(batch.scheduledAt)} à votre point de retrait.` : 'Nous cherchons un coursier proche. Vous serez prévenu dès qu\'il accepte.'}
             </p>
@@ -525,13 +525,13 @@ function Created({ batch, onNew, onTrack }) {
           <div className="nd-line"><span>Livraisons · {stops.length} arrêts</span><span className="num">{fcfa(deliveries)}</span></div>
           {discount > 0 && <div className="nd-line"><span>Réduction</span><span className="num">− {fcfa(discount)}</span></div>}
           {fees > 0 && <div className="nd-line"><span>Frais de service</span><span className="num">{fcfa(fees)}</span></div>}
-          <div className="nd-total"><span>Total de la tournée</span><span className="num">{fcfa(total)}</span></div>
+          <div className="nd-total"><span>Total de la livraison groupée</span><span className="num">{fcfa(total)}</span></div>
           <p className="muted nd-help">Chaque destinataire règle le montant de son arrêt au coursier, à la livraison.</p>
         </div>
 
         <div className="bt-done-actions">
-          <Button arrow="right" icon={Bike} onClick={onTrack}>Suivre la tournée</Button>
-          <Button variant="ghost" icon={Plus} onClick={onNew}>Nouvelle tournée</Button>
+          <Button arrow="right" icon={Bike} onClick={onTrack}>Suivre la livraison groupée</Button>
+          <Button variant="ghost" icon={Plus} onClick={onNew}>Nouvelle livraison groupée</Button>
         </div>
       </div>
     </div>

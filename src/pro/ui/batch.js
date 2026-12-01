@@ -1,6 +1,6 @@
 import { orderTotal } from '../lib/format'
 
-// Tournées groupées (envoi groupé, 2 à 5 arrêts) : statuts, montants et
+// Livraisons groupées (envoi groupé, 2 à 5 arrêts) : statuts, montants et
 // règles, partagés entre la liste/suivi (Batches.jsx) et la création
 // (NewBatch.jsx). Mêmes règles que l'app (dem_pro_batch_*_screen.dart).
 // Composants (badges, carte) : batchKit.jsx.
@@ -8,7 +8,7 @@ import { orderTotal } from '../lib/format'
 export const MIN_STOPS = 2
 export const MAX_STOPS = 5
 
-// Statut d'une tournée (BatchOrder.status) — paires texte foncé / fond clair
+// Statut d'une livraison groupée (BatchOrder.status) — paires texte foncé / fond clair
 export const BATCH_STATUS = {
   SCHEDULED:   { label: 'Programmée',         color: '#475569', bg: '#F1F5F9' },
   PENDING:     { label: 'Recherche coursier', color: '#B45309', bg: '#FFF7ED' },
@@ -42,7 +42,7 @@ export const stopTotal = (o) => Math.max(0, orderTotal(o))
 export const shortRef = (id) => String(id ?? '').slice(0, 8).toUpperCase()
 export const sortedStops = (b) => [...(b?.orders ?? [])].sort((a, z) => (a.sequenceIndex ?? 0) - (z.sequenceIndex ?? 0))
 
-// Une tournée « programmée » peut aussi être PENDING avec une heure future
+// Une livraison groupée « programmée » peut aussi être PENDING avec une heure future
 export const isScheduled = (b) => b?.status === 'SCHEDULED' || (b?.status === 'PENDING' && !!b?.scheduledAt && new Date(b.scheduledAt) > new Date())
 
 // Colis : même liste que l'app (_pkgTypes), écrite dans la description
@@ -52,12 +52,12 @@ export const PKG_TYPES = [
   ['large', 'Grand colis'],
 ]
 
-// Motifs d'annulation d'une tournée (cancel_reasons.dart:kDemProBatchCancelReasons)
+// Motifs d'annulation d'une livraison groupée (cancel_reasons.dart:kDemProBatchCancelReasons)
 export const BATCH_CANCEL_REASONS = [
   ['CUSTOMER_CANCELLED', 'Mes clients ont annulé'],
   ['OUT_OF_STOCK', 'Articles indisponibles'],
   ['TOO_LONG', 'L\'attente est trop longue'],
   ['WRONG_ADDRESS', 'Erreur d\'adresse ou de destinataire'],
-  ['ORDER_MISTAKE', 'Tournée créée par erreur'],
+  ['ORDER_MISTAKE', 'Livraison groupée créée par erreur'],
   ['OTHER', 'Autre raison'],
 ]

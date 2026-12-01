@@ -28,7 +28,7 @@ const PRIORITY = ['Lien de commande', 'Dashboard', 'Facture', 'Mes clients', 'Pr
 function tierFeatureRows(limits = {}) {
   const qty = (key, label, fem) => (limits[key] == null ? `${label} illimité${fem ? 'e' : ''}s` : `${label} : ${limits[key]} max`)
   const rows = [
-    qty('maxBatchSimultaneous', 'Tournées groupées simultanées', true),
+    qty('maxBatchSimultaneous', 'Livraisons groupées simultanées', true),
     qty('maxScheduledSimultaneous', 'Commandes programmées simultanées', true),
     qty('maxCatalogues', 'Catalogues'),
     qty('maxProducts', 'Produits'),

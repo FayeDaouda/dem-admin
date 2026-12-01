@@ -19,7 +19,7 @@ import ProFileTab from './ProFileTab'
 // ── Fiche commerçant DEM Pro (admin) ──────────────────────────────────────────
 // Données : GET /admin/dem-pro/:id (admin.dem-pro-accounts.service.js) — mêmes
 // définitions que le reste de l'admin, indépendantes du palier du commerçant.
-// Onglets : Vue d'ensemble, Commandes, Abonnement, Wallet, Boutique, Tournées.
+// Onglets : Vue d'ensemble, Commandes, Abonnement, Wallet, Boutique, Livraisons groupées.
 // `canEdit` (SUPER + Service client) : catalogue modifiable dans l'onglet Boutique.
 // `actions` : barre d'actions de la page DEM Pro, affichée sous l'en-tête ;
 // `bonus` : essai gratuit et bonus du Commercial, sous les actions ;
@@ -41,7 +41,7 @@ const TABS = [
   { key: 'subscription', label: 'Abonnement' },
   { key: 'wallet',       label: 'Wallet' },
   { key: 'shop',         label: 'Boutique' },
-  { key: 'batches',      label: 'Tournées' },
+  { key: 'batches',      label: 'Livraisons groupées' },
   { key: 'team',         label: 'Équipe' },
   { key: 'api',          label: 'API' },
 ]
@@ -826,8 +826,8 @@ function ShopTab({ accountId, canEdit, onCatalogueChange }) {
   )
 }
 
-// ── Tournées (support, lecture seule) ────────────────────────────────────────
-// GET /admin/dem-pro/:id/batches — tournées groupées ; chaque arrêt est une
+// ── Livraisons groupées (support, lecture seule) ────────────────────────────────────────
+// GET /admin/dem-pro/:id/batches — livraisons groupées ; chaque arrêt est une
 // vraie commande. Montant livré = arrêts réellement livrés (remise déduite).
 const BATCH_FILTERS = [
   ['all', 'Toutes'], ['SCHEDULED', 'Programmées'], ['PENDING', 'En attente'], ['IN_PROGRESS', 'En cours'],
@@ -837,7 +837,7 @@ const BATCH_FILTERS = [
 function BatchesTab({ accountId }) {
   const [status, setStatus] = useState('all')
   const [page, setPage]     = useState(1)
-  const [open, setOpen]     = useState(null) // tournée dépliée
+  const [open, setOpen]     = useState(null) // livraison groupée dépliée
   const [result, setResult] = useState(null) // { key, data?, error? }
   const requestKey = `${accountId}|${status}|${page}`
 
@@ -863,7 +863,7 @@ function BatchesTab({ accountId }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, opacity: loading ? 0.6 : 1, transition: 'opacity .15s' }}>
       <div style={grid5}>
-        <Stat small label="Tournées" value={formatCount(counts.total)} />
+        <Stat small label="Livraisons groupées" value={formatCount(counts.total)} />
         <Stat small label="En attente / programmées" value={formatCount((counts.PENDING ?? 0) + (counts.SCHEDULED ?? 0))} color={(counts.PENDING ?? 0) > 0 ? '#f59e0b' : undefined} />
         <Stat small label="En cours" value={formatCount(inProgress)} color={inProgress > 0 ? '#6366f1' : undefined} />
         <Stat small label="Terminées" value={formatCount(counts.COMPLETED ?? 0)} color="var(--success)" />
@@ -882,7 +882,7 @@ function BatchesTab({ accountId }) {
       </div>
 
       {batches.length === 0 ? (
-        <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>Aucune tournée{status !== 'all' ? ' sur ce filtre' : ''}.</div>
+        <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>Aucune livraison groupée{status !== 'all' ? ' sur ce filtre' : ''}.</div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {batches.map(b => {
@@ -950,7 +950,7 @@ function BatchesTab({ accountId }) {
       {total > pageSize && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
           <button onClick={() => { setPage(p => Math.max(1, p - 1)); setOpen(null) }} disabled={page <= 1} style={pageBtn}>← Préc.</button>
-          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Page {page} / {totalPages} — {formatCount(total)} tournées</span>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Page {page} / {totalPages} — {formatCount(total)} livraisons groupées</span>
           <button onClick={() => { setPage(p => Math.min(totalPages, p + 1)); setOpen(null) }} disabled={page >= totalPages} style={pageBtn}>Suiv. →</button>
         </div>
       )}

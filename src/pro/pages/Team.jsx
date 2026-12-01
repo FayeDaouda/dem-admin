@@ -16,7 +16,7 @@ import '../styles/account.css'
 const ROLES = {
   STAFF: {
     label: 'Employé', icon: BadgeCheck, tagline: 'Les livraisons au quotidien',
-    can: ['Créer et suivre les livraisons et tournées', 'Confirmer les commandes reçues', 'Gérer le catalogue et les adresses'],
+    can: ['Créer et suivre les livraisons simples et groupées', 'Confirmer les commandes reçues', 'Gérer le catalogue et les adresses'],
   },
   MANAGER: {
     label: 'Gérant', icon: Crown, tagline: 'Tout l\'employé, plus le pilotage',

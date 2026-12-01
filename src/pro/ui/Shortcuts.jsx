@@ -7,7 +7,7 @@ import { Modal } from './ui'
 // du navigateur), sauf Ctrl+K / Cmd+K qui ouvre toujours la recherche.
 const SHORTCUTS = [
   { keys: ['N'], label: 'Nouvelle livraison' },
-  { keys: ['T'], label: 'Nouvelle tournée' },
+  { keys: ['T'], label: 'Nouvelle livraison groupée' },
   { keys: ['/'], label: 'Rechercher (livraisons, clients, produits, pages)' },
   { keys: ['Ctrl', 'K'], label: 'Rechercher, même depuis un champ' },
   { keys: ['?'], label: 'Afficher cette aide' },

@@ -85,7 +85,7 @@ export const SITE_ICON_LABELS = {
   store: 'Boutique', warehouse: 'Entrepôt', office: 'Bureau', home: 'Domicile', other: 'Autre',
 }
 
-// Tournées groupées (BatchOrder.status)
+// Livraisons groupées (BatchOrder.status)
 export const BATCH_STATUS = {
   SCHEDULED:   { label: 'Programmée',            color: '#0ea5e9' },
   PENDING:     { label: "En attente d'un coursier", color: '#f59e0b' },

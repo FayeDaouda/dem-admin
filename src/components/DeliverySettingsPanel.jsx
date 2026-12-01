@@ -153,7 +153,7 @@ export default function DeliverySettingsPanel() {
           </div>
           <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '0 0 14px' }}>
             4 chiffres que la boutique donne au coursier quand il récupère le colis : le bon coursier repart avec le bon colis.
-            Une tournée a un seul code. Quel que soit le mode, « Colis récupéré » (Commandes) valide sans code pour régler une course.
+            Une livraison groupée a un seul code. Quel que soit le mode, « Colis récupéré » (Commandes) valide sans code pour régler une course.
           </p>
           <div role="radiogroup" aria-label="Mode du code de retrait" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {PICKUP_MODES.map(m => (
@@ -183,7 +183,7 @@ export default function DeliverySettingsPanel() {
             <h3 style={{ fontSize: 14, fontWeight: 700, margin: 0 }}>Course suivante</h3>
           </div>
           <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '0 0 12px' }}>
-            Un coursier qui termine une course se voit proposer la suivante (course ou tournée) si le retrait est dans la même
+            Un coursier qui termine une course se voit proposer la suivante (course ou livraison groupée) si le retrait est dans la même
             zone que sa livraison. Il passe avant un coursier libre seulement s'il arrive aussi vite. Le client n'est pas prévenu :
             il voit juste un délai juste. App coursier {data.chain.minAppVersion} ou plus.
           </p>

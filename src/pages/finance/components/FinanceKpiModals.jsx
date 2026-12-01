@@ -143,7 +143,7 @@ export function FeesModal({ icon, color, onClose }) {
             <StatBox label="EN LITIGE" value={formatF(data.commission.toRecoverByChannel.disputed)} color="#ef4444" sub={`${formatCount(data.ordersByChannel.disputed)} course(s)`} />
           </div>
           <Note>
-            Frais DEM réellement facturés sur les courses livrées (EXPRESS, tournées DEM Pro, tarif par zone…) — plus aucune
+            Frais DEM réellement facturés sur les courses livrées (EXPRESS, livraisons groupées DEM Pro, tarif par zone…) — plus aucune
             estimation par la grille de commission. Facturée = encaissée (en ligne + reprise sur le wallet du coursier pour les courses en espèces) + à recouvrer.
           </Note>
         </>
