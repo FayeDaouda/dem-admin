@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import api from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
 import { glass, glassInput, pageWrap, pageScroll } from '../lib/glassStyles'
-import { RefreshCw, CheckCircle, XCircle, ChevronDown, ChevronUp, Shield, Motorbike, Layers, AlertTriangle, Briefcase, ClipboardList, Wallet, FileWarning, Truck, Send, Paperclip, HelpCircle, Megaphone, Camera, ArrowRight } from 'lucide-react'
+import { RefreshCw, CheckCircle, XCircle, ChevronDown, ChevronUp, Shield, Motorbike, Layers, AlertTriangle, Briefcase, ClipboardList, Wallet, FileWarning, Truck, Send, Paperclip, HelpCircle, Megaphone, Camera, ArrowRight, Search } from 'lucide-react'
 import SuspendModal from '../components/SuspendModal'
 import AmbassadorDetailModal from '../components/AmbassadorDetailModal'
 import DocThumb from '../components/DocThumb'
@@ -40,8 +40,8 @@ function StatusBadge({ status }) {
   )
 }
 
-// ── Barre d'outils commune : filtre de statut (facultatif) + Actualiser ───────
-function Toolbar({ filters, value, onChange, onRefresh }) {
+// ── Barre d'outils commune : filtre de statut (facultatif), recherche + Actualiser
+function Toolbar({ filters, value, onChange, onRefresh, children }) {
   return (
     <div style={{ display:'flex', gap:8, marginBottom:4, flexWrap:'wrap', alignItems:'center' }}>
       {filters?.map(([s, label]) => (
@@ -51,6 +51,7 @@ function Toolbar({ filters, value, onChange, onRefresh }) {
           color: value===s ? '#fff' : 'var(--text-muted)', fontSize:12, fontWeight:600, cursor:'pointer',
         }}>{label}</button>
       ))}
+      {children}
       <button onClick={() => onRefresh()} style={{ marginLeft:'auto', display:'flex', alignItems:'center', gap:6, padding:'5px 12px', borderRadius:8, border:'1px solid rgba(0,119,182,.2)', background:'rgba(255,255,255,.5)', color:'var(--text-muted)', fontSize:12, cursor:'pointer' }}>
         <RefreshCw size={12} /> Actualiser
       </button>
@@ -171,6 +172,7 @@ const TABS = [
   { key: 'drivers',          label: 'Coursiers en attente',    icon: Motorbike },
   { key: 'kyc-review',       label: 'Pièces à revoir',         icon: FileWarning },
   { key: 'photos',           label: 'Nouvelles photos',        icon: Camera },
+  { key: 'motos',            label: 'Motos des flottes',       icon: Motorbike },
   { key: 'dem-pro',          label: 'DEM Pro',                 icon: Briefcase },
   { key: 'fleet',            label: 'Extensions de flotte',    icon: Layers },
   { key: 'service-requests', label: 'Demandes Service Client', icon: ClipboardList },
@@ -189,6 +191,7 @@ const COUNTERS = {
   'kyc-review': () => api.get('/admin/drivers', { params: { status: 'kyc-review', limit: 1 } }).then(r => ({ 'kyc-review': r.data.total ?? (r.data.drivers ?? []).length })),
   'dem-pro':    () => api.get('/admin/dem-pro', { params: { status: 'PENDING' } }).then(r => ({ 'dem-pro': (r.data.accounts ?? []).length })),
   photos:       () => api.get('/admin/drivers/pending-avatars').then(r => ({ photos: (r.data.drivers ?? []).length })),
+  motos:        () => api.get('/admin/motos', { params: { status: 'PENDING', limit: 1 } }).then(r => ({ motos: r.data.total ?? (r.data.motos ?? []).length })),
   fleet:        () => api.get('/admin/fleet-extensions', { params: { status: 'PENDING' } }).then(r => ({ fleet: (r.data.extensions ?? []).length })),
   'service-requests': () => api.get('/admin/requests', { params: { status: 'PENDING' } }).then(r => {
     const list = r.data.requests ?? []
@@ -266,6 +269,7 @@ export default function Validation() {
         {tab === 'drivers'          && <DriversTab highlightId={highlightId} onChanged={refreshCounts} />}
         {tab === 'kyc-review'       && <KycReviewTab canReview={canReviewKyc} highlightId={highlightId} onChanged={refreshCounts} />}
         {tab === 'photos'           && <PhotosTab canReview={canReviewKyc} highlightId={highlightId} onChanged={refreshCounts} />}
+        {tab === 'motos'            && <MotosTab canReview={canReviewKyc} highlightId={highlightId} onChanged={refreshCounts} />}
         {tab === 'dem-pro'          && <DemProTab highlightId={highlightId} onChanged={refreshCounts} />}
         {tab === 'fleet'            && <FleetTab canDecide={canDecideFleet} askSuper={askSuper} highlightId={highlightId} onChanged={refreshCounts} />}
         {tab === 'service-requests' && <ServiceRequestsTab highlightId={highlightId} onChanged={refreshCounts} />}
@@ -677,6 +681,298 @@ function PhotosTab({ canReview, highlightId, onChanged }) {
           )}
         </div>
       ))}
+    </div>
+  )
+}
+
+// ── Tab Motos des flottes ──────────────────────────────────────────────────────
+// Chaque moto ajoutée par un chef de flotte est vérifiée par DEM (serveur :
+// GET /admin/motos, PATCH /admin/motos/:id/review). Le refus demande un motif
+// par pièce refusée. Mêmes droits que les pièces des coursiers (kycReview).
+const MOTO_PIECES = [
+  ['photo',          'Photo moto'],
+  ['carteGrise',     'Carte grise recto'],
+  ['carteGriseBack', 'Carte grise verso'],
+  ['assurance',      'Assurance'],
+]
+const MOTO_STATUS = {
+  PENDING:  { bg: 'rgba(245,158,11,.12)', color: '#b45309', label: 'En attente' },
+  VALID:    { bg: 'rgba(34,197,94,.12)',  color: '#15803d', label: 'Validée' },
+  REJECTED: { bg: 'rgba(239,68,68,.10)',  color: '#dc2626', label: 'Refusée' },
+}
+const PIECE_STATUS = {
+  VALID:    ['#15803d', 'Valide'],
+  PENDING:  ['#b45309', 'À vérifier'],
+  REJECTED: ['#dc2626', 'Refusée'],
+  MISSING:  ['var(--text-muted)', 'Manquante'],
+  EXPIRED:  ['#dc2626', 'Expirée'],
+}
+
+function motoInsuranceExpired(m) {
+  const a = m.papers?.assurance
+  if (a?.status === 'EXPIRED') return true
+  const days = a?.daysLeft ?? m.insuranceDaysLeft
+  if (typeof days === 'number') return days < 0
+  return !!a?.expiry && new Date(a.expiry) < new Date()
+}
+
+// Refus : cocher les pièces refusées, un motif pour chacune (au moins une).
+function MotoRefuseForm({ moto, busy, onConfirm, onCancel }) {
+  const [reasons, setReasons] = useState(() => (motoInsuranceExpired(moto) ? { assurance: 'Assurance expirée' } : {}))
+  const [missing, setMissing] = useState(null)
+
+  function toggle(key) {
+    setMissing(null)
+    setReasons(r => {
+      const next = { ...r }
+      if (key in next) delete next[key]
+      else next[key] = ''
+      return next
+    })
+  }
+
+  function confirm() {
+    const keys = Object.keys(reasons)
+    if (keys.length === 0) { setMissing('Cochez au moins une pièce refusée.'); return }
+    if (keys.some(k => !reasons[k].trim())) { setMissing('Saisissez le motif de chaque pièce refusée.'); return }
+    onConfirm(Object.fromEntries(keys.map(k => [k, reasons[k].trim()])))
+  }
+
+  return (
+    <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+      <div style={{ fontSize:11, fontWeight:700, color:'var(--text-muted)', letterSpacing:'.4px' }}>PIÈCES REFUSÉES (UN MOTIF PAR PIÈCE)</div>
+      {MOTO_PIECES.map(([key, label]) => {
+        const checked = key in reasons
+        return (
+          <div key={key} style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap' }}>
+            <label style={{ display:'flex', alignItems:'center', gap:6, fontSize:12, fontWeight:600, minWidth:150, cursor:'pointer' }}>
+              <input type="checkbox" checked={checked} onChange={() => toggle(key)} />
+              {label}
+            </label>
+            {checked && (
+              <input
+                autoFocus={!reasons[key]}
+                placeholder="Motif du refus (obligatoire)"
+                value={reasons[key]}
+                onChange={e => { const v = e.target.value; setMissing(null); setReasons(r => ({ ...r, [key]: v })) }}
+                style={{ ...glassInput, maxWidth:400, flex:1 }}
+              />
+            )}
+          </div>
+        )
+      })}
+      {missing && <ErrorLine>{missing}</ErrorLine>}
+      <div style={{ display:'flex', gap:10 }}>
+        <button style={btnRefuse} disabled={busy} onClick={confirm}>
+          <XCircle size={13} /> Confirmer le refus
+        </button>
+        <button style={btnGhost} disabled={busy} onClick={onCancel}>
+          Annuler
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function MotosTab({ canReview, highlightId, onChanged }) {
+  const [list,     setList]     = useState([])
+  const [total,    setTotal]    = useState(0)
+  const [loading,  setLoading]  = useState(true)
+  const [filter,   setFilter]   = useState('PENDING')
+  const [search,   setSearch]   = useState('')
+  const [q,        setQ]        = useState('')
+  const [expanded, setExpanded] = useState(null)
+  const [refusing, setRefusing] = useState(null)
+  const rowRefs = useRef({})
+
+  // Recherche plaque ou chef : envoyée après une courte pause de frappe
+  useEffect(() => {
+    const t = setTimeout(() => setQ(search.trim()), 300)
+    return () => clearTimeout(t)
+  }, [search])
+
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
+    try {
+      const res = await api.get('/admin/motos', { params: { status: filter, q: q || undefined, limit: 50 } })
+      setList(res.data.motos ?? [])
+      setTotal(res.data.total ?? (res.data.motos ?? []).length)
+    } catch (e) { console.error(e) }
+    finally { if (!silent) setLoading(false) }
+  }, [filter, q])
+
+  useEffect(() => { load() }, [load])
+  useAutoRefresh(() => load(true))
+  const { acting, errors, notice, run } = useDecisions(load, onChanged)
+
+  useEffect(() => {
+    if (!highlightId || !list.some(m => m.id === highlightId)) return
+    setExpanded(highlightId)
+    rowRefs.current[highlightId]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [highlightId, list])
+
+  const plateOf = m => m.plate || 'Sans plaque'
+
+  async function handleReview(m, decision, rejected) {
+    const ok = await run(m.id,
+      () => api.patch(`/admin/motos/${m.id}/review`, decision === 'APPROVE' ? { decision } : { decision, rejected }),
+      `${plateOf(m)} : ${decision === 'APPROVE' ? 'papiers validés' : 'papiers refusés'}.`)
+    if (ok) { setExpanded(null); setRefusing(null) }
+  }
+
+  return (
+    <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
+      <Toolbar filters={[['PENDING','En attente'],['VALID','Validées'],['REJECTED','Refusées']]} value={filter} onChange={setFilter} onRefresh={load}>
+        <div style={{ position:'relative', flex:'1 1 220px', maxWidth:320 }}>
+          <Search size={13} style={{ position:'absolute', left:10, top:'50%', transform:'translateY(-50%)', color:'var(--text-muted)' }} />
+          <input
+            placeholder="Plaque ou chef de flotte"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            style={{ ...glassInput, paddingLeft:28, fontSize:12 }}
+          />
+        </div>
+      </Toolbar>
+      <div style={{ fontSize:12, color:'var(--text-muted)' }}>
+        Motos ajoutées par les chefs de flotte : DEM vérifie leurs papiers. Un coursier dont la moto n'est pas validée ne reçoit pas de courses.
+        {total > list.length && <> Affichage des {list.length} premières sur {total}.</>}
+      </div>
+      {!canReview && (
+        <div style={{ fontSize:12, color:'var(--text-muted)' }}>
+          Lecture seule : la validation des motos est faite par le Super Admin, l'Assistance exécutive ou le Responsable de flottes.
+        </div>
+      )}
+      <Notice text={notice} />
+
+      {loading ? <Loading />
+      : list.length === 0 ? <Empty>{q ? 'Aucune moto ne correspond à la recherche.' : 'Aucune moto.'}</Empty>
+      : list.map(m => {
+        const isOpen     = expanded === m.id
+        const status     = m.docsStatus ?? filter
+        const badge      = MOTO_STATUS[status] ?? { bg: '#f5f5f5', color: '#888', label: status ?? '—' }
+        const expired    = motoInsuranceExpired(m)
+        const assurance  = m.papers?.assurance ?? {}
+        const expiry     = assurance.expiry ? new Date(assurance.expiry) : null
+        const daysLeft   = assurance.daysLeft ?? m.insuranceDaysLeft
+        const missingDocs = MOTO_PIECES.filter(([k]) => !m.papers?.[k]?.url || m.papers?.[k]?.status === 'MISSING')
+        const noExpiry   = !expiry
+        const canValidate = missingDocs.length === 0 && !noExpiry && !expired
+        const chef       = m.chef ?? {}
+        const brandModel = [m.brand, m.model].filter(Boolean).join(' ')
+
+        return (
+          <div key={m.id} ref={el => { rowRefs.current[m.id] = el }} style={{ ...card, ...(m.id === highlightId ? cardHighlight : {}) }}>
+            {/* Ligne résumé */}
+            <div style={{ display:'flex', alignItems:'center', gap:12 }}>
+              {m.papers?.photo?.url
+                ? <img src={m.papers.photo.url} alt="" style={{ width:38, height:38, borderRadius:'50%', objectFit:'cover', flexShrink:0 }} />
+                : <div style={{ width:38, height:38, borderRadius:'50%', background:'rgba(0,180,216,.12)', display:'flex', alignItems:'center', justifyContent:'center', color:'var(--primary)', flexShrink:0 }}>
+                    <Motorbike size={18} />
+                  </div>}
+              <div style={{ flex:1, minWidth:0 }}>
+                <div style={{ fontWeight:700, fontSize:14 }}>{plateOf(m)}{brandModel && <span style={{ fontWeight:500, color:'var(--text-muted)' }}> · {brandModel}</span>}</div>
+                <div style={{ fontSize:12, color:'var(--text-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
+                  Flotte <strong>{chef.fleetName || chef.name || chef.phone || '—'}</strong>
+                  {chef.fleetName && chef.name && <> ({chef.name})</>}
+                  {' · '}{m.driver ? <>Coursier : {m.driver.name ?? m.driver.phone}</> : 'Sans coursier'}
+                </div>
+              </div>
+              <div style={{ display:'flex', gap:6, flexShrink:0 }}>
+                {expired && <span style={{ fontSize:11, color:'#dc2626', fontWeight:700, background:'rgba(239,68,68,.08)', padding:'2px 8px', borderRadius:8 }}>⚠ Assurance expirée</span>}
+                {missingDocs.length > 0 && <span style={{ fontSize:11, color:'#b45309', fontWeight:700, background:'rgba(245,158,11,.10)', padding:'2px 8px', borderRadius:8 }}>⚠ Pièces manquantes</span>}
+              </div>
+              <div style={{ fontSize:11, color:'var(--text-muted)', flexShrink:0 }}>Ajoutée le {fmtDate(m.createdAt)}</div>
+              <span style={{ background: badge.bg, color: badge.color, padding: '2px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600, flexShrink:0 }}>{badge.label}</span>
+              <button onClick={() => { setExpanded(isOpen ? null : m.id); setRefusing(null) }}
+                style={{ background:'none', border:'none', cursor:'pointer', color:'var(--text-muted)', flexShrink:0 }}>
+                {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+              </button>
+            </div>
+
+            {/* Détail dépliable */}
+            {isOpen && (
+              <div style={{ marginTop:14, borderTop:'1px solid rgba(0,0,0,.06)', paddingTop:12, display:'flex', flexDirection:'column', gap:12 }}>
+                <div>
+                  <div style={{ fontSize:11, fontWeight:700, color:'var(--text-muted)', letterSpacing:'.4px', marginBottom:8 }}>MOTO</div>
+                  <div style={{ display:'flex', gap:16, flexWrap:'wrap', fontSize:12 }}>
+                    <span><strong>Plaque :</strong> {plateOf(m)}</span>
+                    <span><strong>Marque / modèle :</strong> {brandModel || '—'}</span>
+                    {m.color && <span><strong>Couleur :</strong> {m.color}</span>}
+                    <span><strong>Ajoutée le :</strong> {fmtDate(m.createdAt)}</span>
+                    {m.source === 'BACKFILL' && <span><strong>Origine :</strong> reprise du compte du coursier</span>}
+                  </div>
+                </div>
+
+                <div style={{ display:'flex', gap:16, flexWrap:'wrap', fontSize:12 }}>
+                  <span><strong>Chef de flotte :</strong> {chef.name ?? '—'}{chef.phone && <> ({chef.phone})</>}</span>
+                  {chef.fleetName && <span><strong>Flotte :</strong> {chef.fleetName}</span>}
+                  <span><strong>Coursier actuel :</strong> {m.driver ? <>{m.driver.name ?? '—'}{m.driver.phone && <> ({m.driver.phone})</>}</> : 'Aucun'}</span>
+                </div>
+
+                <div style={{ fontSize:11, fontWeight:700, color:'var(--text-muted)', letterSpacing:'.4px' }}>PIÈCES</div>
+                <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(110px, 1fr))', gap:14 }}>
+                  {MOTO_PIECES.map(([key, label]) => {
+                    const piece = m.papers?.[key] ?? {}
+                    const pieceStatus = piece.status ?? (piece.url ? 'PENDING' : 'MISSING')
+                    const [color, text] = PIECE_STATUS[pieceStatus] ?? ['var(--text-muted)', pieceStatus]
+                    return (
+                      <div key={key} style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:6 }}>
+                        <DocThumb url={piece.url} label={label} />
+                        <span style={{ fontSize:10, fontWeight:700, color, textAlign:'center' }}>
+                          {text}{piece.reason ? ` : ${piece.reason}` : ''}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+
+                {/* Expiration assurance */}
+                {expiry ? (
+                  <div style={{ fontSize:12, color: expired ? '#dc2626' : '#15803d', fontWeight:600, display:'flex', alignItems:'center', gap:6 }}>
+                    {expired ? '❌' : '✅'} Assurance exp. : {expiry.toLocaleDateString('fr-FR')}
+                    {!expired && typeof daysLeft === 'number' && <span style={{ fontWeight:400, color: daysLeft <= 7 ? '#b45309' : 'var(--text-muted)' }}> — encore {daysLeft} j</span>}
+                    {expired && status === 'PENDING' && <span style={{ fontWeight:400, color:'#dc2626' }}> — validation impossible</span>}
+                  </div>
+                ) : (
+                  <div style={{ fontSize:12, color:'#b45309', fontWeight:600 }}>⚠ Date d'expiration de l'assurance non renseignée</div>
+                )}
+
+                {/* Actions (en attente seulement) */}
+                {status === 'PENDING' && (canReview ? (
+                  refusing === m.id ? (<>
+                    <MotoRefuseForm
+                      moto={m}
+                      busy={acting === m.id}
+                      onConfirm={rejected => handleReview(m, 'REJECT', rejected)}
+                      onCancel={() => setRefusing(null)}
+                    />
+                    {errors[m.id] && <ErrorLine>{errors[m.id]}</ErrorLine>}
+                  </>) : (
+                    <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
+                      <div style={{ display:'flex', gap:10, alignItems:'center' }}>
+                        <button
+                          style={{ ...btnAccept, ...(!canValidate ? btnDisabled : {}) }}
+                          disabled={acting === m.id || !canValidate}
+                          onClick={() => canValidate && handleReview(m, 'APPROVE')}
+                          title={!canValidate ? (expired ? 'Assurance expirée' : 'Pièces ou date d\'assurance manquantes') : ''}
+                        >
+                          <CheckCircle size={13} /> Valider
+                        </button>
+                        <button style={btnRefuse} disabled={acting === m.id} onClick={() => setRefusing(m.id)}>
+                          <XCircle size={13} /> Refuser
+                        </button>
+                      </div>
+                      {errors[m.id] && <ErrorLine>{errors[m.id]}</ErrorLine>}
+                    </div>
+                  )
+                ) : (
+                  <div style={{ fontSize:12, color:'var(--text-muted)' }}>Lecture seule pour votre rôle.</div>
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }

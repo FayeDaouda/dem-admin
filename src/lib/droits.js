@@ -116,6 +116,8 @@ export const TAB_ROLES = {
     'kyc-review':       ['SERVICE_CLIENT', 'ASSISTANCE_EXECUTIVE', 'FLOTTE'],
     // Nouvelles photos des coursiers vérifiés (décision : kycReview)
     photos:             ['SERVICE_CLIENT', 'ASSISTANCE_EXECUTIVE', 'FLOTTE'],
+    // Motos des flottes (/admin/motos, décision : kycReview comme les pièces des coursiers)
+    motos:              ['SERVICE_CLIENT', 'ASSISTANCE_EXECUTIVE', 'FLOTTE'],
     // DEM Pro : Service Client et Commercial (Valider / Refuser), pas le Resp. flottes
     'dem-pro':          ['SERVICE_CLIENT', 'ASSISTANCE_EXECUTIVE', 'COMMERCIAL'],
     // Extensions de flotte : Responsable de flottes en lecture (décision : Super)
@@ -209,7 +211,8 @@ export const ACTION_ROLES = {
   chefSuspend: [],
   // Validation › pièces à revoir, Rejeter une pièce et Vérifier :
   // /admin/drivers/:id/documents/:field/reject et /verify, Super + Ass. exéc.
-  // (le Service Client garde la lecture).
+  // (le Service Client garde la lecture). Aussi Validation › motos des
+  // flottes, Valider / Refuser : PATCH /admin/motos/:id/review.
   kycReview: ['ASSISTANCE_EXECUTIVE', 'FLOTTE'],
   // Validation › chefs de flotte, Valider / Refuser une inscription :
   // PATCH /admin/chefs-de-flotte/:id/validate, Super + SC + Ass. exéc.
