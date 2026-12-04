@@ -25,6 +25,7 @@ const SCOPES = [
   ['tracking:read', 'Suivi', 'Lien de suivi et position du coursier'],
   ['deliveries:cancel', 'Annuler', 'Annuler une livraison'],
   ['webhooks:manage', 'Webhooks', 'Déclarer les adresses prévenues à chaque étape'],
+  ['wallet:read', 'Wallet', 'Lire le wallet et ses mouvements'],
 ]
 const CONNECT_SCOPES = ['quotes:read', 'deliveries:create', 'deliveries:read', 'deliveries:cancel', 'tracking:read', 'webhooks:manage']
 const DEFAULT_SCOPES = ['quotes:read', 'deliveries:create', 'deliveries:read', 'tracking:read']
