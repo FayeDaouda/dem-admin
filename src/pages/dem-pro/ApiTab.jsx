@@ -20,6 +20,7 @@ const SCOPES = [
   ['deliveries:cancel', 'Annuler des livraisons'],
   ['tracking:read',     'Suivi'],
   ['webhooks:manage',   'Gérer les webhooks'],
+  ['wallet:read',       'Lire le wallet et ses mouvements'],
 ]
 const SCOPE_LABELS = Object.fromEntries(SCOPES)
 const DEFAULT_SCOPES = ['quotes:read', 'deliveries:create', 'deliveries:read', 'tracking:read']

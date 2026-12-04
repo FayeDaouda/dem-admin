@@ -365,7 +365,9 @@ export default function Orders() {
                     <tr key={o.id} style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => openDetail(o)}>
                       <td style={{ ...tdStyle, ...stickyCol }}><code style={{ fontSize: 11, color: 'var(--text-muted)' }}>{o.id.slice(0, 8)}</code></td>
                       <td style={tdStyle}><Badge status={o.orderType} /></td>
-                      <td style={tdStyle}><Badge status={o.status} /></td>
+                      <td style={tdStyle}>{(() => { const f = deliveryFailure(o); return f
+                        ? <Badge status={f.returned ? 'CANCELLED' : 'FLAGGED'} label={f.returned ? 'Colis rendu' : 'Livraison impossible'} />
+                        : <Badge status={o.status} /> })()}</td>
                       <td style={tdStyle}>{clientDisplayName(o.client, o.clientName, o.clientPhone)}</td>
                       <td style={tdStyle}>{firstNonEmpty(o.driver?.name, o.driver?.phone)}</td>
                       <td style={{ ...tdStyle, fontSize: 12, maxWidth: 240 }} title={`${o.pickupAddress} → ${o.deliveryAddress}`}>
@@ -410,6 +412,11 @@ export default function Orders() {
                   <Badge status={detail.status} />
                   {detail.status === 'DELIVERED' && <Badge status={detail.paymentStatus ?? 'PENDING'} />}
                   {detail.batchOrderId && <span style={pill}>Livraison groupée DEM Pro</span>}
+                  {(() => { const f = deliveryFailure(detail); return f && (
+                    <span style={{ ...pill, background: f.returned ? 'rgba(100,116,139,.14)' : 'rgba(220,38,38,.12)', color: f.returned ? '#475569' : '#b91c1c' }}>
+                      {f.returned ? 'Colis rendu à la boutique' : 'Livraison impossible'}
+                    </span>
+                  ) })()}
                   {/* Code de retrait DEM Pro : donné par la boutique, ou retrait sans code */}
                   {detail.pickupCode?.verified && <span style={pill}>Code de retrait donné</span>}
                   {detail.pickupCode?.skipped && (
@@ -501,6 +508,30 @@ export default function Orders() {
                   )}
                 </FicheSection>
 
+                {(() => {
+                  const f = deliveryFailure(detail)
+                  if (!f) return null
+                  return (
+                    <FicheSection title={f.returned ? 'Colis rendu à la boutique' : 'Livraison impossible'}>
+                      <Row label="Motif" value={<strong style={{ color: '#b91c1c' }}>{f.reason}</strong>} />
+                      {f.note && <Row label="Note du coursier" value={f.note} />}
+                      <Row label="Appels au destinataire" value={`${f.calls}`} />
+                      <Row label="Déclarée le" value={fmtDate(f.declaredAt)} />
+                      {f.returned
+                        ? <Row label="Colis rendu le" value={fmtDate(f.returnedAt)} />
+                        : <Row label="Retour" value={<span style={{ color: '#b45309', fontWeight: 600 }}>Colis en route vers la boutique</span>} />}
+                      {f.charge > 0 && (
+                        <Row label="Facturé au commerçant" value={
+                          <span>
+                            <strong>{Math.round(f.charge).toLocaleString('fr-FR')} F</strong>
+                            {f.returnFee > 0 && <span style={{ display: 'block', fontSize: 12, color: 'var(--text-muted)' }}>aller {Math.round(f.charge - f.returnFee).toLocaleString('fr-FR')} F + retour {Math.round(f.returnFee).toLocaleString('fr-FR')} F</span>}
+                          </span>
+                        } />
+                      )}
+                    </FicheSection>
+                  )
+                })()}
+
                 {Array.isArray(detail.items) && detail.items.length > 0 && (
                   <FicheSection title={`Articles (${detail.items.length})`}>
                     {detail.items.map((it, i) => (
@@ -578,6 +609,13 @@ export default function Orders() {
                   <FicheSection title="Paiement">
                     <Row label="Statut" value={detail.status === 'DELIVERED' ? <Badge status={detail.paymentStatus ?? 'PENDING'} /> : 'Après la livraison'} />
                     {(() => { const p = paymentSummary(detail); return <Row label="Mode" value={<span style={{ color: p.color, fontWeight: 600 }}>{p.label}</span>} /> })()}
+                    {(() => {
+                      const c = amountToCollect(detail)
+                      if (!c) return null
+                      return detail.paymentStatus === 'PAID'
+                        ? <Row label="Encaissé" value={<span><strong>{c.total.toLocaleString('fr-FR')} F</strong> <span style={{ color: 'var(--text-muted)' }}>(produits {c.products.toLocaleString('fr-FR')} F + course {c.course.toLocaleString('fr-FR')} F)</span>{detail.paymentMethod ? ` · ${COLLECTED_LABELS[detail.paymentMethod] ?? detail.paymentMethod}` : ''}{detail.samirpayOrderRef ? <span style={{ display: 'block', fontSize: 12, color: 'var(--text-muted)' }}>Réf. {detail.samirpayOrderRef}</span> : null}</span>} />
+                        : <Row label="À encaisser" value={<span><strong>{c.total.toLocaleString('fr-FR')} F</strong> <span style={{ color: 'var(--text-muted)' }}>(produits {c.products.toLocaleString('fr-FR')} F + course {c.course.toLocaleString('fr-FR')} F)</span></span>} />
+                    })()}
                     {detail.paidOnlineAt && <Row label="Payée en ligne le" value={fmtDate(detail.paidOnlineAt)} />}
                     {detail.disputeNotes && <Row label="Note litige" value={<span style={{ color: 'var(--danger)' }}>{detail.disputeNotes}</span>} />}
                   </FicheSection>
@@ -664,6 +702,43 @@ export default function Orders() {
 }
 
 // Encaissé PAR LE COURSIER (jamais un paiement en ligne DEM, qui se confirme seul)
+// Livraison impossible (coursier, 04/12) puis colis rendu à la boutique :
+// stopFailedAt / stopFailedReason (« CODE — note ») / returnedAt / returnFee
+// / customerCallCount / deliveryFailedCharge. Absents = courses anciennes ou
+// serveur sans la PR #97 : rien ne s'affiche.
+const DELIVERY_FAIL_LABELS = {
+  CUSTOMER_ABSENT:   'Destinataire absent',
+  UNREACHABLE:       'Destinataire injoignable',
+  REFUSED:           'Colis refusé',
+  ADDRESS_NOT_FOUND: 'Adresse introuvable',
+  OTHER:             'Autre problème',
+}
+function deliveryFailure(o) {
+  if (!o?.stopFailedAt || o.batchOrderId) return null
+  const raw = String(o.stopFailedReason ?? '')
+  const [code, ...rest] = raw.split(' — ')
+  return {
+    returned: o.status === 'CANCELLED' && o.cancelReason === 'DELIVERY_RETURNED',
+    reason: DELIVERY_FAIL_LABELS[code] ?? (code || 'Non précisé'),
+    note: rest.join(' — ') || null,
+    calls: Number(o.customerCallCount) || 0,
+    charge: Number(o.deliveryFailedCharge) || 0,
+    returnFee: Number(o.returnFee) || 0,
+    declaredAt: o.stopFailedAt,
+    returnedAt: o.returnedAt ?? null,
+  }
+}
+
+// Produits à encaisser à la livraison (paiement intégré : lien de commande,
+// API cash_on_delivery) : articles + course, tant que rien n'est payé.
+function amountToCollect(o) {
+  if (o?.proPaymentMode !== 'SPLIT_IN_APP' || !Array.isArray(o.items) || o.items.length === 0) return null
+  const products = Math.round(o.items.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.quantity) || 1), 0))
+  if (!(products > 0)) return null
+  const course = clientCharge(o)
+  return { products, course, total: products + course }
+}
+
 const COLLECT_METHODS = [['CASH', 'Espèces'], ['WAVE', 'Wave (au coursier)'], ['ORANGE_MONEY', 'Orange Money (au coursier)']]
 const COLLECTED_LABELS = { CASH: 'Espèces (au coursier)', WAVE: 'Wave (au coursier)', ORANGE_MONEY: 'Orange Money (au coursier)' }
 

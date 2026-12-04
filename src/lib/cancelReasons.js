@@ -27,6 +27,9 @@ export const CANCEL_REASON_LABELS = {
   SECURITY_CONCERN:    'Vérification de sécurité (équipe)',
   CLIENT_REQUEST:      'Demande du client au support',
   TECHNICAL_ISSUE:     'Problème technique (équipe)',
+  // Livraison impossible (coursier) puis colis rapporté au départ
+  DELIVERY_RETURNED: 'Livraison impossible — colis rendu à la boutique',
+  STOP_RETURNED:     'Arrêt raté — colis rendu à la boutique',
   // Statistiques
   NON_RENSEIGNE:     'Non renseigné',
 }
