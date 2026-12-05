@@ -11,9 +11,12 @@ import InfoTip from '../components/InfoTip'
 //   disponible » (refermable, revient à chaque ouverture) ;
 // - plus ancienne que « version minimale » → mise à jour obligatoire.
 // N'agit que sur les versions de l'app qui contiennent ce contrôle.
+// « Version minimale des coursiers » (04/12) : agit côté serveur, sur toutes
+// les versions — en dessous, un coursier ne peut plus passer en ligne ni
+// accepter de course (message « Mettez à jour… »). Vide = éteint.
 
 const VERSION_RE = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/
-const EMPTY = { android: { latest: '', min: '' }, ios: { latest: '', min: '' }, message: '' }
+const EMPTY = { android: { latest: '', min: '' }, ios: { latest: '', min: '' }, message: '', driverMin: '' }
 
 function toForm(config) {
   if (!config) return EMPTY
@@ -21,6 +24,7 @@ function toForm(config) {
     android: { latest: config.android?.latest ?? '', min: config.android?.min ?? '' },
     ios: { latest: config.ios?.latest ?? '', min: config.ios?.min ?? '' },
     message: config.message ?? '',
+    driverMin: config.driverMin ?? '',
   }
 }
 
@@ -42,7 +46,7 @@ export default function AppVersionTab({ canEdit = true }) {
 
   const set = (platform, key, value) => setForm(f => ({ ...f, [platform]: { ...f[platform], [key]: value.trim() } }))
   const badField = v => v !== '' && !VERSION_RE.test(v)
-  const invalid = ['android', 'ios'].some(p => badField(form[p].latest) || badField(form[p].min))
+  const invalid = ['android', 'ios'].some(p => badField(form[p].latest) || badField(form[p].min)) || badField(form.driverMin)
   const dirty = JSON.stringify(form) !== JSON.stringify(toForm(saved))
 
   async function save(config) {
@@ -105,6 +109,24 @@ export default function AppVersionTab({ canEdit = true }) {
         />
       </label>
 
+      <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14, margin: '4px 0 14px' }}>
+        <label style={{ display: 'grid', gridTemplateColumns: '1fr 160px', gap: 12, alignItems: 'center', fontSize: 13 }}>
+          <span>
+            <strong>Version minimale des coursiers</strong>
+            <span style={{ display: 'block', fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5, marginTop: 4 }}>
+              En dessous, un coursier ne peut plus passer en ligne ni accepter de course : il lit « Mettez à jour
+              l'application DEM pour recevoir des courses ». Agit aussi sur les anciennes versions. À remplir seulement
+              quand la nouvelle version est disponible sur les deux stores. Vide = éteint.
+            </span>
+          </span>
+          <input
+            value={form.driverMin} placeholder="ex. 1.2.6" disabled={!canEdit}
+            onChange={e => setForm(f => ({ ...f, driverMin: e.target.value.trim() }))}
+            style={{ ...glassInput, borderColor: badField(form.driverMin) ? 'var(--danger)' : undefined }}
+          />
+        </label>
+      </div>
+
       {error && <div style={{ fontSize: 12, color: 'var(--danger)', background: 'rgba(239,68,68,.08)', borderRadius: 6, padding: '8px 12px', marginBottom: 12 }}>{error}</div>}
       {notice && <div style={{ fontSize: 12, color: '#15803d', background: 'rgba(34,197,94,.10)', borderRadius: 6, padding: '8px 12px', marginBottom: 12 }}>{notice}</div>}
 
@@ -116,6 +138,7 @@ export default function AppVersionTab({ canEdit = true }) {
             android: { latest: form.android.latest || null, min: form.android.min || null },
             ios: { latest: form.ios.latest || null, min: form.ios.min || null },
             message: form.message,
+            driverMin: form.driverMin || null,
           })}
           style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 18px', borderRadius: 'var(--radius-sm)', border: 'none', background: !invalid && dirty ? 'var(--primary)' : 'var(--surface2)', color: !invalid && dirty ? '#fff' : 'var(--text-muted)', fontWeight: 600, fontSize: 13, cursor: !invalid && dirty ? 'pointer' : 'default' }}
         ><Save size={15} /> Enregistrer</button>
