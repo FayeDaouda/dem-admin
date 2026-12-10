@@ -543,7 +543,18 @@ export default function Orders() {
 
                 {detail.missionKind && (
                   <FicheSection title={`Mission · ${MISSION_LABELS[detail.missionKind] ?? detail.missionKind}`}>
-                    <Row label="Au nom de" value={detail.missionPickupName ?? '—'} />
+                    {detail.missionKind === 'ROUND_TRIP' ? (<>
+                      <Row label="Transporte" value={detail.missionItem ?? '—'} />
+                      <Row label="Étape" value={detail.missionStopAddress ?? '—'} />
+                      <Row label="À l’étape" value={(detail.missionStopActions ?? '').split(',').filter(Boolean).map(a => STOP_ACTIONS[a] ?? a).join(' · ') || '—'} />
+                      <Row label="Accueille" value={`${detail.missionStopContactName ?? '—'}${detail.missionStopContactPhone ? ` · ${detail.missionStopContactPhone}` : ''}`} />
+                      {detail.missionStopNote && <Row label="Consigne" value={`« ${detail.missionStopNote} »`} />}
+                      {detail.missionStopWaitMin > 0 && <Row label="Attente à l’étape" value={`jusqu’à ${detail.missionStopWaitMin} min`} />}
+                      <Row label="Suivi de l’étape" value={detail.missionStopDoneAt
+                        ? `${detail.missionStopFailed ? 'non faite (problème signalé)' : 'faite, code vérifié'} à ${new Date(detail.missionStopDoneAt).toLocaleTimeString('fr-FR', { timeStyle: 'short' })}`
+                        : detail.missionStopArrivedAt ? `coursier sur place depuis ${new Date(detail.missionStopArrivedAt).toLocaleTimeString('fr-FR', { timeStyle: 'short' })}` : 'pas encore'} />
+                      {detail.missionLegs && <Row label="Prix" value={`aller ${Math.round(detail.missionLegs.outbound).toLocaleString('fr-FR')} F + retour ${Math.round(detail.missionLegs.back).toLocaleString('fr-FR')} F − ${detail.missionLegs.discountPct} % (${Math.round(detail.missionLegs.discount).toLocaleString('fr-FR')} F)`} />}
+                    </>) : <Row label="Au nom de" value={detail.missionPickupName ?? '—'} />}
                     {detail.missionReference && <Row label="Référence" value={detail.missionReference} />}
                     {detail.missionReadyAt && <Row label="Prête à" value={new Date(detail.missionReadyAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} />}
                     {detail.missionWaitMin > 0 && <Row label="Attente sur place" value={`jusqu’à ${detail.missionWaitMin} min`} />}
@@ -551,15 +562,16 @@ export default function Orders() {
                     {detail.missionMessage && <Row label="Petit mot" value={`« ${detail.missionMessage} »`} />}
                     {detail.missionSurprise && <Row label="Surprise" value="aucun SMS au destinataire avant la remise" />}
                     <Row label="Forfait" value={`${Math.round(detail.missionFee ?? 0).toLocaleString('fr-FR')} F (compris dans la part coursier)`} />
-                    <Row label="Déjà payée" value={detail.missionPrepaidAckAt ? `confirmé par le client le ${new Date(detail.missionPrepaidAckAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : '—'} />
+                    {detail.missionKind !== 'ROUND_TRIP' && <Row label="Déjà payée" value={detail.missionPrepaidAckAt ? `confirmé par le client le ${new Date(detail.missionPrepaidAckAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : '—'} />}
                     {detail.missionIssue && (
                       <div style={{ fontSize: 13, fontWeight: 600, color: '#b45309', background: 'rgba(245,158,11,.12)', borderRadius: 10, padding: '8px 12px' }}>
-                        Problème au retrait : {MISSION_ISSUES[detail.missionIssue] ?? detail.missionIssue}
+                        {detail.missionIssue.startsWith('STOP_') ? 'Problème à l’étape' : 'Problème au retrait'} : {MISSION_ISSUES[detail.missionIssue] ?? detail.missionIssue}
                         {detail.missionIssueNote ? ` — « ${detail.missionIssueNote} »` : ''}
                         {detail.missionIssueAt ? ` (${new Date(detail.missionIssueAt).toLocaleTimeString('fr-FR', { timeStyle: 'short' })})` : ''}
                       </div>
                     )}
-                    {detail.missionRefPhotoUrl && <DocThumb url={detail.missionRefPhotoUrl} label="Photo du bon (client)" width={160} height={120} />}
+                    {detail.missionRefPhotoUrl && <DocThumb url={detail.missionRefPhotoUrl} label={detail.missionKind === 'ROUND_TRIP' ? 'Photo du document (client)' : 'Photo du bon (client)'} width={160} height={120} />}
+                    {detail.missionStopPhotoUrl && <DocThumb url={detail.missionStopPhotoUrl} label="Photo à l’étape (coursier)" width={160} height={120} />}
                   </FicheSection>
                 )}
 
@@ -895,9 +907,10 @@ function CopyButton({ text }) {
 }
 
 // Mission « On récupère pour vous » (dem-backend orders/mission.js)
-const MISSION_LABELS = { FOOD: 'Repas', GIFT: 'Fleurs ou cadeau', DOCUMENTS: 'Documents', OTHER: 'Autre chose' }
+const MISSION_LABELS = { FOOD: 'Repas', GIFT: 'Fleurs ou cadeau', DOCUMENTS: 'Documents', OTHER: 'Autre chose', ROUND_TRIP: 'Aller-retour' }
+const STOP_ACTIONS = { HANDOVER: 'remettre', SIGN: 'faire signer', COLLECT: 'récupérer', WAIT: 'attendre' }
 const MISSION_SIZES = { SMALL: 'Petit', MEDIUM: 'Moyen', LARGE: 'Grand' }
-const MISSION_ISSUES = { NOT_READY: 'pas encore prête', NOT_FOUND: 'introuvable à ce nom', PAYMENT_ASKED: 'on demande au coursier de payer' }
+const MISSION_ISSUES = { NOT_READY: 'pas encore prête', NOT_FOUND: 'introuvable à ce nom', PAYMENT_ASKED: 'on demande au coursier de payer', STOP_ABSENT: 'personne à l’étape', STOP_REFUSED: 'refus de signer ou de recevoir' }
 
 function FicheSection({ title, children }) {
   return (
