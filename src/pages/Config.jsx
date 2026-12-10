@@ -7,6 +7,7 @@ import ZoneMatrixSection from './ZoneMatrixSection'
 import FlatPromoSection from './FlatPromoSection'
 import CashFeeSection from './CashFeeSection'
 import PackageSurchargeSection from './PackageSurchargeSection'
+import MissionSettingsSection from './MissionSettingsSection'
 import PassLivreursSection from './PassLivreursSection'
 import PassForfaitSettings from './PassForfaitSettings'
 import { useAuth } from '../contexts/AuthContext'
@@ -193,6 +194,7 @@ function PrixTab({ rights }) {
       {rights.tariffBlocks && <FlatPromoSection />}
       {rights.tariffBlocks && <CashFeeSection />}
       {rights.tariffBlocks && <PackageSurchargeSection />}
+      {rights.tariffBlocks && <MissionSettingsSection />}
       {rights.tariffBlocks && <ZoneMatrixSection />}
 
       {!config ? <ConfigLoading error={error} /> : (
