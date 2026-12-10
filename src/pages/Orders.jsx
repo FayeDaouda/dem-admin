@@ -364,7 +364,16 @@ export default function Orders() {
                   return (
                     <tr key={o.id} style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => openDetail(o)}>
                       <td style={{ ...tdStyle, ...stickyCol }}><code style={{ fontSize: 11, color: 'var(--text-muted)' }}>{o.id.slice(0, 8)}</code></td>
-                      <td style={tdStyle}><Badge status={o.orderType} /></td>
+                      <td style={tdStyle}>
+                        <Badge status={o.orderType} />
+                        {o.missionKind && (
+                          <span title={o.missionIssue ? `Mission · problème au retrait (${MISSION_ISSUES[o.missionIssue] ?? o.missionIssue})` : 'Mission : récupérée au nom du client'}
+                            style={{ display: 'inline-block', marginLeft: 6, fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999,
+                              background: o.missionIssue ? 'rgba(245,158,11,.15)' : 'rgba(3,4,94,.10)', color: o.missionIssue ? '#b45309' : '#03045E' }}>
+                            MISSION{o.missionIssue ? ' · !' : ''}
+                          </span>
+                        )}
+                      </td>
                       <td style={tdStyle}>{(() => { const f = deliveryFailure(o); return f
                         ? <Badge status={f.returned ? 'CANCELLED' : 'FLAGGED'} label={f.returned ? 'Colis rendu' : 'Livraison impossible'} />
                         : <Badge status={o.status} /> })()}</td>
@@ -532,6 +541,28 @@ export default function Orders() {
                   )
                 })()}
 
+                {detail.missionKind && (
+                  <FicheSection title={`Mission · ${MISSION_LABELS[detail.missionKind] ?? detail.missionKind}`}>
+                    <Row label="Au nom de" value={detail.missionPickupName ?? '—'} />
+                    {detail.missionReference && <Row label="Référence" value={detail.missionReference} />}
+                    {detail.missionReadyAt && <Row label="Prête à" value={new Date(detail.missionReadyAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} />}
+                    {detail.missionWaitMin > 0 && <Row label="Attente sur place" value={`jusqu’à ${detail.missionWaitMin} min`} />}
+                    {detail.missionSize && <Row label="Taille" value={MISSION_SIZES[detail.missionSize] ?? detail.missionSize} />}
+                    {detail.missionMessage && <Row label="Petit mot" value={`« ${detail.missionMessage} »`} />}
+                    {detail.missionSurprise && <Row label="Surprise" value="aucun SMS au destinataire avant la remise" />}
+                    <Row label="Forfait" value={`${Math.round(detail.missionFee ?? 0).toLocaleString('fr-FR')} F (compris dans la part coursier)`} />
+                    <Row label="Déjà payée" value={detail.missionPrepaidAckAt ? `confirmé par le client le ${new Date(detail.missionPrepaidAckAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : '—'} />
+                    {detail.missionIssue && (
+                      <div style={{ fontSize: 13, fontWeight: 600, color: '#b45309', background: 'rgba(245,158,11,.12)', borderRadius: 10, padding: '8px 12px' }}>
+                        Problème au retrait : {MISSION_ISSUES[detail.missionIssue] ?? detail.missionIssue}
+                        {detail.missionIssueNote ? ` — « ${detail.missionIssueNote} »` : ''}
+                        {detail.missionIssueAt ? ` (${new Date(detail.missionIssueAt).toLocaleTimeString('fr-FR', { timeStyle: 'short' })})` : ''}
+                      </div>
+                    )}
+                    {detail.missionRefPhotoUrl && <DocThumb url={detail.missionRefPhotoUrl} label="Photo du bon (client)" width={160} height={120} />}
+                  </FicheSection>
+                )}
+
                 {Array.isArray(detail.items) && detail.items.length > 0 && (
                   <FicheSection title={`Articles (${detail.items.length})`}>
                     {detail.items.map((it, i) => (
@@ -549,7 +580,7 @@ export default function Orders() {
                 )}
 
                 {detail.pickupPhotoUrl && (
-                  <FicheSection title="Colis au départ">
+                  <FicheSection title={detail.missionKind ? 'Commande récupérée (photo du coursier)' : 'Colis au départ'}>
                     <DocThumb url={detail.pickupPhotoUrl} label="Photo au départ" width={160} height={120} />
                   </FicheSection>
                 )}
@@ -862,6 +893,11 @@ function CopyButton({ text }) {
     </button>
   )
 }
+
+// Mission « On récupère pour vous » (dem-backend orders/mission.js)
+const MISSION_LABELS = { FOOD: 'Repas', GIFT: 'Fleurs ou cadeau', DOCUMENTS: 'Documents', OTHER: 'Autre chose' }
+const MISSION_SIZES = { SMALL: 'Petit', MEDIUM: 'Moyen', LARGE: 'Grand' }
+const MISSION_ISSUES = { NOT_READY: 'pas encore prête', NOT_FOUND: 'introuvable à ce nom', PAYMENT_ASKED: 'on demande au coursier de payer' }
 
 function FicheSection({ title, children }) {
   return (
