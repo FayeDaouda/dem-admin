@@ -41,6 +41,44 @@ const FILTERS = [
   { key: 'cancelled', label: 'Annulées' },
 ]
 
+// Types de course : mêmes clés que le serveur (admin.order-kinds.js). Une
+// course peut avoir plusieurs types (ex. Mission programmée).
+const TYPE_GROUPS = [
+  { label: null, options: [
+    { key: 'SIMPLE',       label: 'Simple' },
+    { key: 'BATCH_CLIENT', label: 'Groupée (client)' },
+    { key: 'BATCH_PRO',    label: 'Tournée DEM Pro' },
+    { key: 'SCHEDULED',    label: 'Programmée' },
+  ] },
+  { label: 'Mission', options: [
+    { key: 'MISSION',            label: 'Toutes les Missions' },
+    { key: 'MISSION_FOOD',       label: 'Mission · Repas' },
+    { key: 'MISSION_GIFT',       label: 'Mission · Fleurs ou cadeau' },
+    { key: 'MISSION_DOCUMENTS',  label: 'Mission · Documents' },
+    { key: 'MISSION_OTHER',      label: 'Mission · Autre chose' },
+    { key: 'MISSION_ROUND_TRIP', label: 'Mission · Aller-retour' },
+  ] },
+  { label: 'Origine', options: [
+    { key: 'API',        label: 'API partenaires' },
+    { key: 'ORDER_LINK', label: 'Lien de commande (boutique)' },
+    { key: 'ADMIN',      label: 'Créée par l’admin' },
+  ] },
+]
+const TYPE_KEYS = TYPE_GROUPS.flatMap(g => g.options.map(o => o.key))
+
+// Pastilles du type dans la ligne (la Mission a déjà la sienne)
+function typeTags(o) {
+  const pro = o.client?.role === 'DEM_PRO'
+  return [
+    o.batchOrderId && (pro ? { label: 'TOURNÉE', title: 'Tournée DEM Pro' } : { label: 'GROUPÉE', title: 'Livraison groupée (client)' }),
+    o.scheduledAt && { label: 'PROGRAMMÉE', title: `Programmée pour le ${fmtDate(o.scheduledAt)}` },
+    o.origin === 'API' && { label: 'API', title: 'Créée par l’API partenaires' },
+    o.origin === 'ORDER_LINK' && { label: 'LIEN', title: 'Demande du lien de commande (boutique DEM Pro)' },
+    o.createdByAdminId && { label: 'ADMIN', title: `Créée depuis l’admin${o.createdByName ? ` par ${o.createdByName}` : ''}` },
+    pro && !o.batchOrderId && !o.origin && { label: 'PRO', title: 'Commande d’un compte DEM Pro' },
+  ].filter(Boolean)
+}
+
 const LIVE_STATUSES = ['PENDING', 'ACCEPTED', 'PICKED_UP', 'IN_TRANSIT']
 const LATE_MIN = 5 // au-delà, une course en attente s'affiche en orange (comme le Dashboard)
 
@@ -79,6 +117,7 @@ export default function Orders() {
   const [params, setParams] = useSearchParams()
   const statusFilter = FILTERS.some(f => f.key === params.get('statut')) ? params.get('statut') : 'all'
   const proOnly = params.get('pro') === '1' // filtre « Commandes DEM Pro » (?pro=1)
+  const typeFilter = TYPE_KEYS.includes(params.get('type')) ? params.get('type') : '' // ?type=…
   const [search, setSearch] = useState(() => params.get('q') ?? '')
   useUrlQuery(setSearch)
   const [debouncedSearch, setDebouncedSearch] = useState(search.trim())
@@ -106,6 +145,16 @@ export default function Orders() {
       const next = new URLSearchParams(prev)
       if (proOnly) next.delete('pro')
       else next.set('pro', '1')
+      return next
+    }, { replace: true })
+    setPage(1)
+  }
+
+  function setType(key) {
+    setParams(prev => {
+      const next = new URLSearchParams(prev)
+      if (key) next.set('type', key)
+      else next.delete('type')
       return next
     }, { replace: true })
     setPage(1)
@@ -142,7 +191,7 @@ export default function Orders() {
   const fetch = useCallback(async (silent = false) => {
     const requestId = ++lastRequest.current
     if (!silent) setLoading(true)
-    const base = { ...(debouncedSearch ? { search: debouncedSearch } : {}), ...(proOnly ? { clientType: 'DEM_PRO' } : {}) }
+    const base = { ...(debouncedSearch ? { search: debouncedSearch } : {}), ...(proOnly ? { clientType: 'DEM_PRO' } : {}), ...(typeFilter ? { kind: typeFilter } : {}) }
     try {
       const listParams = { ...base, page, limit: LIMIT }
       if (statusFilter !== 'all') listParams.group = statusFilter
@@ -159,7 +208,7 @@ export default function Orders() {
     } finally {
       if (!silent && requestId === lastRequest.current) setLoading(false)
     }
-  }, [page, statusFilter, debouncedSearch, proOnly])
+  }, [page, statusFilter, debouncedSearch, proOnly, typeFilter])
 
   useEffect(() => { fetch() }, [fetch])
   useAutoRefresh(() => fetch(true))
@@ -339,6 +388,13 @@ export default function Orders() {
           padding: '7px 12px', borderRadius: 'var(--radius-sm)', fontSize: 12.5, cursor: 'pointer', fontWeight: proOnly ? 700 : 500,
           border: `1px solid ${proOnly ? '#f97316' : 'rgba(0,119,182,.25)'}`, background: proOnly ? 'rgba(249,115,22,.12)' : 'rgba(255,255,255,.5)', color: proOnly ? '#c2410c' : 'var(--text-muted)',
         }}>Commandes DEM Pro</button>
+        <select value={typeFilter} onChange={e => setType(e.target.value)} title="Type de course" aria-label="Type de course"
+          style={{ ...glassInput, width: 'auto', padding: '6px 10px', fontSize: 12.5, fontWeight: typeFilter ? 700 : 500, color: typeFilter ? 'var(--text)' : 'var(--text-muted)' }}>
+          <option value="">Tous les types de course</option>
+          {TYPE_GROUPS.map(g => g.label
+            ? <optgroup key={g.label} label={g.label}>{g.options.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}</optgroup>
+            : g.options.map(o => <option key={o.key} value={o.key}>{o.label}</option>))}
+        </select>
       </div>
 
       <div style={pageScroll}>
@@ -367,12 +423,13 @@ export default function Orders() {
                       <td style={tdStyle}>
                         <Badge status={o.orderType} />
                         {o.missionKind && (
-                          <span title={o.missionIssue ? `Mission · problème au retrait (${MISSION_ISSUES[o.missionIssue] ?? o.missionIssue})` : 'Mission : récupérée au nom du client'}
+                          <span title={o.missionIssue ? `Mission · problème au retrait (${MISSION_ISSUES[o.missionIssue] ?? o.missionIssue})` : `Mission · ${MISSION_LABELS[o.missionKind] ?? o.missionKind}`}
                             style={{ display: 'inline-block', marginLeft: 6, fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999,
                               background: o.missionIssue ? 'rgba(245,158,11,.15)' : 'rgba(3,4,94,.10)', color: o.missionIssue ? '#b45309' : '#03045E' }}>
                             MISSION{o.missionIssue ? ' · !' : ''}
                           </span>
                         )}
+                        {typeTags(o).map(t => <span key={t.label} title={t.title} style={typeTag}>{t.label}</span>)}
                       </td>
                       <td style={tdStyle}>{(() => { const f = deliveryFailure(o); return f
                         ? <Badge status={f.returned ? 'CANCELLED' : 'FLAGGED'} label={f.returned ? 'Colis rendu' : 'Livraison impossible'} />
@@ -938,5 +995,6 @@ const ellipsis   = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: '
 const btnOutline = { display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(0,119,182,0.25)', background: 'rgba(255,255,255,0.5)', color: 'var(--text-muted)', fontSize: 13, cursor: 'pointer' }
 const overlay    = { position: 'fixed', inset: 0, background: 'rgba(0,40,80,0.45)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }
 const modalBox   = { ...glass, background: 'rgba(255,255,255,0.97)', padding: '22px 26px', width: 920, maxWidth: '94vw', maxHeight: '92vh', overflowY: 'auto' }
+const typeTag    = { display: 'inline-block', marginLeft: 6, fontSize: 10.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'rgba(0,180,216,.12)', color: '#0077b6' }
 const pill       = { fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 20, background: 'rgba(2,132,199,0.12)', color: '#0369a1' }
 const iconLink   = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 26, height: 26, borderRadius: 13, border: '1px solid var(--border)', color: 'var(--primary)', background: 'rgba(255,255,255,0.7)' }
