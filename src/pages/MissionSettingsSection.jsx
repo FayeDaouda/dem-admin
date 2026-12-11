@@ -188,6 +188,24 @@ export default function MissionSettingsSection() {
         figurent dans le prix garanti avant de commander. Un changement ne touche que les nouvelles missions.
       </p>
 
+      {/* Petite explication du service, repliée par défaut */}
+      <details style={{ background: 'rgba(0,180,216,.06)', border: '1px solid rgba(0,119,182,.15)', borderRadius: 12, padding: '10px 14px', margin: '10px 0 4px', maxWidth: 760 }}>
+        <summary style={{ cursor: 'pointer', fontSize: 12.5, fontWeight: 700, color: 'var(--primary)' }}>Comment marche Mission ?</summary>
+        <div style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.55, marginTop: 8, display: 'grid', gap: 8 }}>
+          <p><b>1. Le client commande</b> depuis la tuile Mission de l’accueil, en 3 étapes : où récupérer (lieu, nom de la commande,
+            référence ou photo du bon, quand c’est prêt), à qui livrer (lui-même ou une autre personne, avec un petit mot écrit
+            ou vocal), puis le résumé avec le prix garanti. La commande doit être <b>déjà payée</b> au commerçant : le coursier n’avance jamais d’argent.</p>
+          <p><b>2. Le coursier récupère</b> au nom du client, prend une photo de ce qu’il récupère, puis livre comme une course normale.
+            S’il y a un souci au retrait (pas prête, introuvable, on lui demande de payer), il le signale et le client est prévenu.</p>
+          <p><b>3. Après la remise</b>, le destinataire reçoit le petit mot par SMS : le texte, ou un lien pour écouter le vocal.
+            Pas de SMS si le client se livre à lui-même. En mode surprise, le destinataire n’est pas prévenu du départ.</p>
+          <p><b>Aller-retour</b> : le coursier part du départ, va à une étape (remettre, faire signer, récupérer, attendre), puis revient.
+            À l’étape, la personne donne le code reçu par SMS ; une photo est exigée pour « faire signer » et « récupérer ».
+            Prix : aller + retour, moins la remise.</p>
+          <p><b>Argent</b> : le forfait et le supplément d’attente s’ajoutent au prix de la course et reviennent entièrement au coursier.</p>
+        </div>
+      </details>
+
       {group('Général', 'Les types fermés disparaissent de l’app ; sans aucun type ouvert, la tuile Mission est cachée.', <>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {checkbox(draft.enabled, v => set({ enabled: v }), 'Mission ouverte dans l’app client')}
@@ -223,7 +241,7 @@ export default function MissionSettingsSection() {
         {field('extraWaitFee', 'Supplément d’attente', `Jusqu’à ${draft.maxWaitMin || '…'} min`, { step: 50 })}
       </>)}
 
-      {group('Aller-retour', null, <>
+      {group('Aller-retour', 'La remise s’applique sur la somme aller + retour. Le code de l’étape part par SMS à la personne sur place quand le coursier récupère au départ.', <>
         {field('roundTripDiscountPct', 'Remise aller-retour', 'Sur la somme aller + retour', { unit: '%' })}
         {field('stopCodeMaxTries', 'Essais du code de l’étape', 'Ensuite, le coursier appelle ou signale un problème', { unit: '', aria: 'Nombre d’essais du code de l’étape' })}
       </>)}
