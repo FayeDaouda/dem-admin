@@ -20,7 +20,7 @@ import ProFileTab from './ProFileTab'
 // Données : GET /admin/dem-pro/:id (admin.dem-pro-accounts.service.js) — mêmes
 // définitions que le reste de l'admin, indépendantes du palier du commerçant.
 // Onglets : Vue d'ensemble, Commandes, Abonnement, Wallet, Boutique, Livraisons groupées.
-// `canEdit` (SUPER + Service client) : catalogue modifiable dans l'onglet Boutique.
+// `canEdit` (SUPER, Service client, Assistance exécutive, Commercial) : catalogue modifiable dans l'onglet Boutique.
 // `actions` : barre d'actions de la page DEM Pro, affichée sous l'en-tête ;
 // `bonus` : essai gratuit et bonus du Commercial, sous les actions ;
 // `refreshKey` : relit la fiche après une action faite depuis cette barre.
