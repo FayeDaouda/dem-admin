@@ -825,7 +825,7 @@ export default function DemPro() {
           accountId={detailId}
           initialTab={detailTab ?? undefined}
           onClose={() => { setDetailId(null); setDetailTab(null) }}
-          canEdit={isSuper || isServiceClient}
+          canEdit={isSuper || rights.edit}
           canManageApi={isSuper}
           asks={rights.asks}
           canPlan={rights.plan}

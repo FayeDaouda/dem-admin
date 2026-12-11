@@ -192,8 +192,9 @@ export const ACTION_ROLES = {
   // groupée, fiche › Suivi commercial) : Super + Commercial (08/11/2026)
   proPlan: ['COMMERCIAL'],
   // Modifier le nom et les infos d'un DEM Pro (PATCH /admin/dem-pro/:id) :
-  // Super + Service Client + Commercial (08/11/2026)
-  proEdit: ['SERVICE_CLIENT', 'COMMERCIAL'],
+  // Super + Service Client + Commercial (08/11/2026) + Assistance exécutive
+  // (support, 11/12/2026). Le même droit ouvre le catalogue (onglet Boutique).
+  proEdit: ['SERVICE_CLIENT', 'ASSISTANCE_EXECUTIVE', 'COMMERCIAL'],
   // Fiche coursier : notes internes (GET/POST /admin/drivers/:id/notes), Super + Resp. flottes
   driverNotes: ['FLOTTE'],
   // Shifts de la flotte DEM : planning d'un coursier et créneaux
