@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { X, Phone, Mail, Store, Package, Wallet, ExternalLink, ChevronDown, ChevronRight, Plus, Pencil, Trash2, CheckCircle2 } from 'lucide-react'
+import { X, Phone, Mail, Store, Package, Wallet, ExternalLink, ChevronDown, ChevronRight, Plus, Pencil, Trash2, CheckCircle2, Star, Tags } from 'lucide-react'
 import api from '../../lib/api'
 import Badge from '../../components/Badge'
 import { glass } from '../../lib/glassStyles'
@@ -10,6 +10,7 @@ import {
   REQUEST_STATUS, STOREFRONT_PAYMENT_LABELS, SITE_ICON_LABELS, BATCH_STATUS,
 } from './labels'
 import { ProductFormModal, DeleteProductModal } from './ProductModals'
+import { StorefrontPanel, ShopSettingsPanel, CataloguesModal } from './ShopCustomization'
 import ApiTab from './ApiTab'
 import { cancelReasonLabel } from '../../lib/cancelReasons'
 import InfoTip from '../../components/InfoTip'
@@ -20,7 +21,8 @@ import ProFileTab from './ProFileTab'
 // Données : GET /admin/dem-pro/:id (admin.dem-pro-accounts.service.js) — mêmes
 // définitions que le reste de l'admin, indépendantes du palier du commerçant.
 // Onglets : Vue d'ensemble, Commandes, Abonnement, Wallet, Boutique, Livraisons groupées.
-// `canEdit` (SUPER, Service client, Assistance exécutive, Commercial) : catalogue modifiable dans l'onglet Boutique.
+// `canEdit` (SUPER, Service client, Assistance exécutive, Commercial) : toute la boutique modifiable dans l'onglet
+// Boutique (vitrine, réglages, catalogues, produits, à la une).
 // `actions` : barre d'actions de la page DEM Pro, affichée sous l'en-tête ;
 // `bonus` : essai gratuit et bonus du Commercial, sous les actions ;
 // `refreshKey` : relit la fiche après une action faite depuis cette barre.
@@ -580,6 +582,9 @@ function WalletTab({ accountId }) {
 // Catalogue modifiable avec `canEdit` : ajouter un produit dans le catalogue
 // de son choix, le modifier (dont le changer de catalogue), le supprimer
 // (ProductModals.jsx — mêmes règles que l'app du commerçant).
+// Vitrine (logo, bannière, message, à la une), réglages de la boutique et
+// catalogues (créer, renommer, supprimer) : ShopCustomization.jsx, si le
+// serveur renvoie `customization` (sinon lecture seule, comme `limits`).
 const STOCK_FILTERS = [['all', 'Tous'], ['out', 'En rupture'], ['low', 'Stock bas'], ['untracked', 'Stock non suivi']]
 const NO_CATALOGUE = '__none__'
 const catalogueOf = p => p.category?.trim() || null
@@ -592,6 +597,10 @@ function ShopTab({ accountId, canEdit, onCatalogueChange }) {
   const [editing, setEditing]   = useState(null) // { product? } — formulaire ajout / modification
   const [deleting, setDeleting] = useState(null) // produit à supprimer
   const [notice, setNotice]     = useState('')
+  const [shopNotice, setShopNotice] = useState('') // vitrine et réglages
+  const [managingCatalogues, setManagingCatalogues] = useState(false)
+  const [featuring, setFeaturing] = useState(null) // id du produit en cours
+  const [featureError, setFeatureError] = useState('')
   const requestKey = `${accountId}|${version}`
 
   useEffect(() => {
@@ -614,6 +623,12 @@ function ShopTab({ accountId, canEdit, onCatalogueChange }) {
   const uncategorized = catalogue.uncategorized ?? 0
   const limits        = catalogue.limits ?? null
   const editable      = canEdit && limits !== null
+  // Vitrine, réglages, catalogues, à la une : serveur à jour et compte non supprimé
+  const customization = result.data.customization ?? null
+  const customizable  = editable && customization !== null && customization.editable !== false
+  const front         = customization?.storefront ?? null
+  const featuredIds   = new Set(front?.featuredProductIds ?? [])
+  const maxFeatured   = customization?.options?.maxFeatured ?? front?.maxFeatured ?? 2
   const rq = storefront.requests
   const siteLabel = new Map(sites.map(s => [s.id, s.label]))
   const catalogueSize = new Map(categories.map(c => [c.name, c.products]))
@@ -633,11 +648,32 @@ function ShopTab({ accountId, canEdit, onCatalogueChange }) {
   })
 
   function afterChange(message) {
+    setFeatureError('')
     setEditing(null)
     setDeleting(null)
     setNotice(message)
     setVersion(v => v + 1)
     onCatalogueChange?.()
+  }
+  function afterShopChange(message) {
+    setShopNotice(message)
+    setVersion(v => v + 1)
+  }
+  async function toggleFeatured(p) {
+    const on = featuredIds.has(p.id)
+    setFeaturing(p.id); setNotice(''); setFeatureError('')
+    try {
+      const { data } = await api.post(`/admin/dem-pro/${accountId}/products/${p.id}/featured`, { featured: !on })
+      afterChange(data?.message ?? (on ? 'Produit retiré de la une.' : 'Produit mis à la une.'))
+    } catch (e) {
+      setFeatureError(e.response?.data?.message ?? 'Modification impossible.')
+    } finally { setFeaturing(null) }
+  }
+  const featureTitle = (p) => {
+    if (featuredIds.has(p.id)) return 'À la une : cliquer pour le retirer'
+    if (!front?.brandingAllowed) return "Ce compte n'a pas les produits à la une dans son offre (Business et Premium)."
+    if (featuredIds.size >= maxFeatured) return `Déjà ${maxFeatured} produits à la une : retirez-en un d'abord.`
+    return 'Mettre à la une sur sa boutique en ligne'
   }
   const openForm = (product) => { setNotice(''); setEditing({ product }) }
   const askDelete = (product) => { setNotice(''); setDeleting(product) }
@@ -684,17 +720,57 @@ function ShopTab({ accountId, canEdit, onCatalogueChange }) {
         )}
       </Section>
 
+      {/* Vitrine et réglages de la boutique (même réglage que l'app du commerçant) */}
+      {customization && front && (
+        <Section title="Vitrine" hint="Logo, bannière, message et produits à la une de sa boutique en ligne.">
+          {shopNotice && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, fontSize: 12, fontWeight: 600, color: 'var(--success)' }}>
+              <CheckCircle2 size={14} /> {shopNotice}
+            </div>
+          )}
+          <StorefrontPanel
+            key={`${front.bannerText ?? ''}|${requestKey}`}
+            accountId={accountId}
+            storefront={front}
+            options={customization.options}
+            products={catalogue.products}
+            editable={customizable}
+            onChanged={afterShopChange}
+          />
+        </Section>
+      )}
+      {customization?.settings && (
+        <Section title="Réglages de la boutique" hint="Statut, présentation, couleur, contact, horaires et affichage.">
+          <ShopSettingsPanel
+            key={JSON.stringify(customization.settings)}
+            accountId={accountId}
+            settings={customization.settings}
+            editable={customizable}
+            onChanged={afterShopChange}
+          />
+        </Section>
+      )}
+
       {/* Catalogue & stock */}
       <Section
         title="Catalogue & stock"
         hint={`Stock bas = ${stock.lowThreshold} unités ou moins (même seuil que l'alerte envoyée au commerçant).`}
         action={editable && (
-          <button
-            onClick={() => openForm(null)}
-            disabled={atProductLimit}
-            title={atProductLimit ? `Limite de ${formatCount(limits.maxProducts)} produits de l'offre ${planLabel(limits.plan)} atteinte : supprimez un produit ou changez son offre.` : 'Ajouter un produit au catalogue du commerçant'}
-            style={{ ...btnPrimary, ...(atProductLimit && { opacity: 0.5, cursor: 'not-allowed' }) }}
-          ><Plus size={14} /> Ajouter un produit</button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {customizable && (
+              <button
+                onClick={() => { setNotice(''); setManagingCatalogues(true) }}
+                title="Créer, renommer ou supprimer un catalogue"
+                style={btnOutline}
+              ><Tags size={14} /> Gérer les catalogues</button>
+            )}
+            <button
+              onClick={() => openForm(null)}
+              disabled={atProductLimit}
+              title={atProductLimit ? `Limite de ${formatCount(limits.maxProducts)} produits de l'offre ${planLabel(limits.plan)} atteinte : supprimez un produit ou changez son offre.` : 'Ajouter un produit au catalogue du commerçant'}
+              style={{ ...btnPrimary, ...(atProductLimit && { opacity: 0.5, cursor: 'not-allowed' }) }}
+            ><Plus size={14} /> Ajouter un produit</button>
+          </div>
         )}
       >
         <div style={grid5}>
@@ -709,6 +785,7 @@ function ShopTab({ accountId, canEdit, onCatalogueChange }) {
             <CheckCircle2 size={14} /> {notice}
           </div>
         )}
+        {featureError && <div style={{ marginTop: 12, fontSize: 12, color: 'var(--danger)' }}>{featureError}</div>}
         {categories.length > 0 && (
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 12 }}>
             <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', marginRight: 2 }}>Catalogue</span>
@@ -745,6 +822,7 @@ function ShopTab({ accountId, canEdit, onCatalogueChange }) {
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           {p.image && <img src={p.image} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />}
                           {p.name}
+                          {featuredIds.has(p.id) && !customizable && <Star size={13} fill="#f59e0b" color="#f59e0b" aria-label="À la une" />}
                         </div>
                       </td>
                       <td style={{ ...td, fontSize: 12 }}>{catalogueOf(p) ?? '—'}</td>
@@ -754,6 +832,19 @@ function ShopTab({ accountId, canEdit, onCatalogueChange }) {
                       <td style={{ ...td, fontSize: 12 }}>{p.proAddressId ? (siteLabel.get(p.proAddressId) ?? '—') : 'Tous'}</td>
                       {editable && (
                         <td style={{ ...td, whiteSpace: 'nowrap', textAlign: 'right' }}>
+                          {customizable && (() => {
+                            const on = featuredIds.has(p.id)
+                            const blocked = !on && (!front?.brandingAllowed || featuredIds.size >= maxFeatured)
+                            return (
+                              <button
+                                onClick={() => !blocked && toggleFeatured(p)}
+                                disabled={featuring !== null || blocked}
+                                aria-pressed={on}
+                                title={featureTitle(p)}
+                                style={{ ...iconBtn, color: on ? '#f59e0b' : 'var(--text-muted)', ...(blocked && { opacity: 0.35, cursor: 'not-allowed' }) }}
+                              ><Star size={14} fill={on ? '#f59e0b' : 'none'} /></button>
+                            )
+                          })()}
                           <button onClick={() => openForm(p)} style={iconBtn} title="Modifier (photo, nom, catalogue, prix, stock, point de vente)"><Pencil size={14} /></button>
                           <button onClick={() => askDelete(p)} style={{ ...iconBtn, color: 'var(--danger)' }} title="Supprimer du catalogue"><Trash2 size={14} /></button>
                         </td>
@@ -778,6 +869,16 @@ function ShopTab({ accountId, canEdit, onCatalogueChange }) {
           limits={limits}
           onClose={() => setEditing(null)}
           onSaved={afterChange}
+        />
+      )}
+      {managingCatalogues && customizable && (
+        <CataloguesModal
+          accountId={accountId}
+          categories={categories}
+          products={catalogue.products}
+          limits={limits}
+          onClose={() => setManagingCatalogues(false)}
+          onChanged={(message) => { setNotice(message); setVersion(v => v + 1); onCatalogueChange?.() }}
         />
       )}
       {deleting && (
@@ -1097,4 +1198,5 @@ const th       = { textAlign: 'left', padding: '6px 8px', color: 'var(--text-mut
 const td       = { padding: '9px 8px', verticalAlign: 'middle', fontSize: 13 }
 const pageBtn  = { padding: '6px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)', fontSize: 12, cursor: 'pointer' }
 const btnPrimary = { display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--primary)', color: '#fff', fontSize: 12, fontWeight: 600, cursor: 'pointer' }
+const btnOutline = { display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(0,119,182,0.25)', background: 'rgba(255,255,255,0.5)', color: 'var(--text-muted)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }
 const iconBtn  = { background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 5, borderRadius: 6, display: 'inline-flex' }
