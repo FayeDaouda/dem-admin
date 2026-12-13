@@ -11,6 +11,8 @@ import { fcfa, orderLink } from '../lib/format'
 import { Button, Card, Chip, Corners, Empty, ErrorState, IconButton, Modal, PageHeader, Segmented, Skeleton } from '../ui/ui'
 import { useNotify } from '../ui/notifyContext'
 import { useLiveRefresh } from '../lib/useLiveRefresh'
+import { PromoEditor } from './ShopPromo'
+import { initialPromo, promoActive, promoBody, promoError, promoPct, shortDate } from '../lib/promo'
 
 // Boutique : le catalogue (mêmes produits que l'app), le lien de commande à
 // partager, et l'apparence de la boutique publique (personnalisation).
@@ -74,8 +76,9 @@ export default function Shop() {
   const toggleFeatured = (p) => toggleVitrineFeatured({ vitrine, setVitrine, notify, product: p })
 
   const count = list.length
+  const promoCount = list.filter(p => promoActive(p)).length
   const description = products === null ? 'Chargement du catalogue…'
-    : `${count} produit${count > 1 ? 's' : ''}${featuredIds.length ? ` · ${featuredIds.length} à la une` : ''}`
+    : `${count} produit${count > 1 ? 's' : ''}${featuredIds.length ? ` · ${featuredIds.length} à la une` : ''}${promoCount ? ` · ${promoCount} en promo` : ''}`
 
   return (
     <div>
@@ -111,6 +114,7 @@ function ProductsTab({ products, featuredIds, canFeature, onAdd, onEdit, onToggl
   const notify = useNotify()
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('')
+  const [promoOnly, setPromoOnly] = useState(false)
   const [view, setView] = useState(() => { try { return localStorage.getItem('dem_pro_shop_view') || 'grid' } catch { return 'grid' } })
   const [menuId, setMenuId] = useState(null)
   const [deleting, setDeleting] = useState(null)
@@ -129,13 +133,16 @@ function ProductsTab({ products, featuredIds, canFeature, onAdd, onEdit, onToggl
 
   const all = useMemo(() => (Array.isArray(products) ? products : []), [products])
   const categories = useMemo(() => [...new Set(all.map(p => p.category).filter(Boolean))].sort(), [all])
+  const promoCount = useMemo(() => all.filter(p => promoActive(p)).length, [all])
+  // Plus aucune promo en cours : le filtre se retire tout seul
+  const promoFilter = promoOnly && promoCount > 0
   const list = useMemo(() => {
     const n = q.trim().toLowerCase()
     const rank = (p) => { const i = featuredIds.indexOf(p.id); return i === -1 ? 99 : i }
     return all
-      .filter(p => (!cat || p.category === cat) && (!n || p.name.toLowerCase().includes(n)))
+      .filter(p => (!cat || p.category === cat) && (!promoFilter || promoActive(p)) && (!n || p.name.toLowerCase().includes(n)))
       .sort((a, b) => rank(a) - rank(b))
-  }, [all, q, cat, featuredIds])
+  }, [all, q, cat, promoFilter, featuredIds])
 
   const remove = async () => {
     setBusy(true)
@@ -168,10 +175,11 @@ function ProductsTab({ products, featuredIds, canFeature, onAdd, onEdit, onToggl
               <span className="sr-only">Rechercher un produit</span>
               <input className="input" value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher un produit" />
             </label>
-            {categories.length > 0 && (
+            {(categories.length > 0 || promoCount > 0) && (
               <div className="sp-cats" role="group" aria-label="Catégories">
-                <Chip onClick={() => setCat('')} selected={!cat}>Toutes</Chip>
-                {categories.map(c => <Chip key={c} onClick={() => setCat(c)} selected={cat === c}>{c}</Chip>)}
+                <Chip onClick={() => { setCat(''); setPromoOnly(false) }} selected={!cat && !promoFilter}>Toutes</Chip>
+                {promoCount > 0 && <Chip onClick={() => { setPromoOnly(true); setCat('') }} selected={promoFilter}>En promo · {promoCount}</Chip>}
+                {categories.map(c => <Chip key={c} onClick={() => { setCat(c); setPromoOnly(false) }} selected={cat === c}>{c}</Chip>)}
               </div>
             )}
             <div className="sp-view">
@@ -188,26 +196,31 @@ function ProductsTab({ products, featuredIds, canFeature, onAdd, onEdit, onToggl
               action={<Button icon={Plus} onClick={onAdd}>Ajouter un produit</Button>} /></Card>
           ) : list.length === 0 ? (
             <Card><Empty icon={Search} title="Aucun produit ne correspond"
-              action={<Button variant="ghost" size="sm" onClick={() => { setQ(''); setCat('') }}>Effacer les filtres</Button>} /></Card>
+              action={<Button variant="ghost" size="sm" onClick={() => { setQ(''); setCat(''); setPromoOnly(false) }}>Effacer les filtres</Button>} /></Card>
           ) : view === 'grid' ? (
             <div className="sp-grid">
-              {list.map(p => (
-                <article key={p.id} className="card sp-card">
+              {list.map(p => { const promo = promoActive(p); return (
+                <article key={p.id} className={`card sp-card ${promo ? 'is-promo' : ''}`}>
                   <button type="button" className="sp-card-main" onClick={() => onEdit(p)} aria-label={`Modifier ${p.name}`}>
-                    <ProductThumb p={p} />
+                    <span className="pp-thumb-wrap">
+                      <ProductThumb p={p} />
+                      {promo && <span className="pp-badge-pct num">−{promoPct(p.promoPrice, p.defaultPrice)} %</span>}
+                      {promo && <span className="pp-badge-end">Jusqu’au {shortDate(new Date(p.promoEndsAt))}</span>}
+                    </span>
                     <div className="sp-card-body">
                       <div className="sp-card-name">{p.name}</div>
                       <div className="sp-card-meta">
-                        <span className="num sp-price">{p.defaultPrice != null ? fcfa(p.defaultPrice) : 'Prix non défini'}</span>
+                        <span className="num sp-price">{p.defaultPrice != null ? fcfa(promo ? p.promoPrice : p.defaultPrice) : 'Prix non défini'}</span>
+                        {promo && <s className="num pp-old">{fcfa(p.defaultPrice)}</s>}
                         {p.category && <span className="sp-cat">{p.category}</span>}
                       </div>
                       <div className="muted sp-stock">{stockLabel(p)}</div>
                     </div>
                   </button>
-                  {featuredIds.includes(p.id) && <span className="sp-badge"><Star size={11} aria-hidden /> À la une</span>}
+                  {featuredIds.includes(p.id) && <span className={`sp-badge ${promo ? 'is-below' : ''}`}><Star size={11} aria-hidden /> À la une</span>}
                   <div className="sp-card-menu">{menu(p)}</div>
                 </article>
-              ))}
+              ) })}
             </div>
           ) : (
             <div className="card sp-table-wrap">
@@ -232,7 +245,9 @@ function ProductsTab({ products, featuredIds, canFeature, onAdd, onEdit, onToggl
                         {featuredIds.includes(p.id) && <div className="sp-row-feat"><Star size={11} aria-hidden /> À la une</div>}
                       </td>
                       <td className="c-cat">{p.category ? <span className="sp-cat">{p.category}</span> : <span className="muted">—</span>}</td>
-                      <td className="num-col num">{p.defaultPrice != null ? fcfa(p.defaultPrice) : '—'}</td>
+                      <td className="num-col num">{p.defaultPrice == null ? '—' : promoActive(p)
+                        ? <><span className="pp-table-price">{fcfa(p.promoPrice)}</span> <s className="pp-old">{fcfa(p.defaultPrice)}</s><div className="pp-table-end">−{promoPct(p.promoPrice, p.defaultPrice)} % · jusqu’au {shortDate(new Date(p.promoEndsAt))}</div></>
+                        : fcfa(p.defaultPrice)}</td>
                       <td className="c-stock muted">{stockLabel(p)}</td>
                       <td className="c-menu" onClick={e => e.stopPropagation()}>{menu(p)}</td>
                     </tr>
@@ -370,6 +385,7 @@ function ProductModal({ product, categories, onClose, onSaved }) {
   const [price, setPrice] = useState(product.defaultPrice != null ? String(product.defaultPrice) : '')
   const [category, setCategory] = useState(product.category ?? '')
   const [stock, setStock] = useState(product.quantity != null ? String(product.quantity) : '')
+  const [promo, setPromo] = useState(() => initialPromo(product))
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(product.image ?? null)
   const [busy, setBusy] = useState(false)
@@ -385,8 +401,11 @@ function ProductModal({ product, categories, onClose, onSaved }) {
 
   const save = async () => {
     if (busy) return
+    const priceValue = price === '' ? null : Number(price)
+    const promoErr = promoError(promo, priceValue)
+    if (promoErr) { notify.error('Promo à corriger', promoErr); return }
     setBusy(true)
-    const body = { name: name.trim(), defaultPrice: price === '' ? null : Number(price), category: category.trim() || null, quantity: stock === '' ? null : Number(stock) }
+    const body = { name: name.trim(), defaultPrice: priceValue, category: category.trim() || null, quantity: stock === '' ? null : Number(stock), ...promoBody(promo, product) }
     const creating = !savedId
     let id = savedId
     try {
@@ -443,6 +462,10 @@ function ProductModal({ product, categories, onClose, onSaved }) {
             <datalist id="pro-cats">{categories.map(c => <option key={c} value={c} />)}</datalist>
           </label>
           <p className="muted sp-full" style={{ margin: 0, fontSize: 12.5 }}>Laissez le stock vide si vous ne le suivez pas : le produit reste toujours disponible.</p>
+          <div className="sp-full">
+            <span className="pp-section">PROMOTION</span>
+            <PromoEditor state={promo} setState={setPromo} price={price === '' ? null : Number(price)} name={name.trim()} image={preview} />
+          </div>
         </div>
       </div>
     </Modal>
