@@ -29,6 +29,7 @@ export const PAGES = {
   '/tarifs': "Prix des courses (promo, frais de mise en relation, grille des zones, tarif hors zone), pass coursiers, réglages DEM Pro, heures de pointe, zone de livraison et réglage technique. Chaque bloc s'enregistre séparément.",
   '/marketing': "Acquisition, rétention, comportement des courses et campagnes promo. Les cartes du haut s'ouvrent sur leur détail.",
   '/recompenses': "Rien n'est offert automatiquement : vous attribuez une récompense à une personne, ou vous activez une règle avec ses dates. L'historique montre tout ce qui a été attribué, utilisé ou annulé.",
+  '/market': "DEM Market (dem.sn/market) : les espaces publicitaires loués. Une pub s'affiche seule entre ses dates, sauf en pause ; un emplacement plein refuse une nouvelle pub sur les mêmes dates. Vues et clics comptés automatiquement.",
   '/parrainage': "Parrainages entre clients : qui a parrainé qui. Un parrain avec beaucoup de filleuls est signalé « À vérifier ». Les parrainages DEM Pro sont dans DEM Pro › Parrainage.",
   '/badges': 'Paliers de badges des clients et des coursiers, leurs seuils et les badges clients à valider.',
   '/notifications': "Notifications push envoyées tout de suite ou programmées, historique des envois et alerte affichée dans l'application.",
