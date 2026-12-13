@@ -1,15 +1,13 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { ExternalLink, Plus, X, Pencil, Pause, Play, Trash2, Copy } from 'lucide-react'
+import { Plus, X, Pencil, Pause, Play, Trash2, Copy } from 'lucide-react'
 import api from '../lib/api'
 import { glass, glassInput, pageWrap, pageScroll } from '../lib/glassStyles'
 import { useResponsive } from '../lib/useResponsive'
-import PageHeader from '../components/PageHeader'
 
 // Admin › DEM Market › Publicités (étape 5 du Market, maquette validée 13/12).
 // L'équipe vend l'emplacement, puis crée l'annonce ; elle s'affiche seule sur
 // dem.sn/market entre ses dates. Vues et clics comptés par le serveur.
 
-const MARKET_URL = 'https://dem.sn/market'
 const DAY = 86_400_000
 
 const SLOT_INFO = {
@@ -88,7 +86,8 @@ const formFromAd = (ad, copy = false) => ({
   paused: copy ? false : ad.paused, imageUrl: copy ? null : ad.imageUrl,
 })
 
-export default function MarketAds() {
+// `header(actions)` : en-tête et onglets de la page DEM Market (Market.jsx)
+export default function MarketAds({ header }) {
   const { isMobile } = useResponsive()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -162,18 +161,11 @@ export default function MarketAds() {
 
   return (
     <div style={pageWrap}>
-      <PageHeader
-        title="DEM Market"
-        subtitle="Espaces publicitaires loués sur dem.sn/market. Les vues et les clics se comptent tout seuls."
-        actions={<>
-          <a href={MARKET_URL} target="_blank" rel="noopener noreferrer" style={{ ...btn, background: 'rgba(255,255,255,.7)', color: '#0077b6', border: '1px solid rgba(0,119,182,.15)', textDecoration: 'none' }}>
-            <ExternalLink size={14} /> Voir le Market
-          </a>
-          <button type="button" onClick={() => openForm(emptyForm())} style={{ ...btn, background: 'var(--primary)', color: '#fff' }}>
-            <Plus size={15} /> Nouvelle publicité
-          </button>
-        </>}
-      />
+      {header(
+        <button type="button" onClick={() => openForm(emptyForm())} style={{ ...btn, background: 'var(--primary)', color: '#fff' }}>
+          <Plus size={15} /> Nouvelle publicité
+        </button>,
+      )}
 
       <div style={pageScroll}>
         <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start', flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
