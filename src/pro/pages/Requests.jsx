@@ -9,7 +9,8 @@ import { useLiveRefresh } from '../lib/useLiveRefresh'
 import { PREF, readPref, writePref } from '../ui/prefs'
 import RequestsBoard from '../ui/RequestsBoard'
 import { stepOf, STEP_LABEL, PREP, itemCount, articlesTotal, deliveryOf, grandTotal, lastAt, nextAction, moveRule } from '../ui/requestSteps'
-import { PayBadge, StepBadge, PrepProgress } from '../ui/RequestBadges'
+import { GroupBadge, PayBadge, StepBadge, PrepProgress } from '../ui/RequestBadges'
+import { GroupCountdown, GroupInfo } from '../ui/MarketGroupBox'
 
 // Commandes reçues par le lien de la boutique : vue liste (onglets) ou vue
 // tableau en colonnes (glisser-déposer, ui/RequestsBoard.jsx). Étapes et
@@ -56,7 +57,7 @@ export default function Requests() {
   const replace = (row) => setAll(prev => (prev ?? []).map(x => (x.id === row.id ? { ...x, ...row } : x)))
 
   const act = async (r) => {
-    const a = nextAction(stepOf(r))
+    const a = nextAction(stepOf(r), r)
     if (!a || busyId) return
     if (a.kind === 'launch') return launch(r)
     setBusyId(r.id)
@@ -66,7 +67,9 @@ export default function Requests() {
         : await proApi.post(`/dem-pro/order-requests/${r.id}/stage`, { stage: a.kind })
       replace(res.data ?? {})
       if (a.kind === 'accept') {
-        notify.success('Commande acceptée', 'Elle passe dans « En cours ». Lancez la livraison quand elle est prête.')
+        notify.success('Commande acceptée', r.marketGroup
+          ? 'Préparez-la : DEM envoie le coursier dès que les boutiques du panier ont répondu.'
+          : 'Elle passe dans « En cours ». Lancez la livraison quand elle est prête.')
         window.dispatchEvent(new CustomEvent('dem-pro:refresh'))
       }
       load()
@@ -81,7 +84,7 @@ export default function Requests() {
   // l'accepterait pour Prête → En préparation, l'écran le refuse.
   const moveTo = async (r, target) => {
     const step = stepOf(r)
-    const rule = moveRule(step, target)
+    const rule = moveRule(step, target, r)
     if (rule.same) return
     const who = r.customerName || 'Client'
     if (!rule.ok) {
@@ -134,15 +137,15 @@ export default function Requests() {
 
   const rowActions = (r) => {
     const step = stepOf(r)
-    const a = nextAction(step)
-    if (!a) return null
+    const a = nextAction(step, r)
     const cancelable = step === 'NEW' || PREP.includes(step)
+    if (!a && !(cancelable && r.marketGroup)) return null
     return (
       <>
         {cancelable && <Button variant="quiet" size="sm" onClick={() => setRejecting(r)}>{step === 'NEW' ? 'Refuser' : 'Annuler'}</Button>}
-        {step === 'NEW' && <Button variant="ghost" size="sm" onClick={() => launch(r)}>Livrer tout de suite</Button>}
-        {PREP.includes(step) && step !== 'READY' && <Button variant="ghost" size="sm" onClick={() => launch(r)}>Lancer la livraison</Button>}
-        <Button size="sm" icon={a.icon} loading={busyId === r.id} onClick={() => act(r)}>{a.label}</Button>
+        {!r.marketGroup && step === 'NEW' && <Button variant="ghost" size="sm" onClick={() => launch(r)}>Livrer tout de suite</Button>}
+        {!r.marketGroup && PREP.includes(step) && step !== 'READY' && <Button variant="ghost" size="sm" onClick={() => launch(r)}>Lancer la livraison</Button>}
+        {a && <Button size="sm" icon={a.icon} loading={busyId === r.id} onClick={() => act(r)}>{a.kind === 'accept' && r.marketGroup ? 'Accepter la commande' : a.label}</Button>}
       </>
     )
   }
@@ -192,13 +195,13 @@ export default function Requests() {
                   <li key={r.id} className={`dl-mcard ${openId === r.id ? 'is-open' : ''}`}>
                     <button type="button" className="dl-mcard-main" onClick={() => setOpenId(r.id)}>
                       <span className="dl-mcard-top"><StepBadge step={stepOf(r)} /><span className="dl-amount-m num">{fcfa(grandTotal(r) ?? articlesTotal(r))}</span></span>
-                      <span className="dl-mcard-mid"><span className="dl-name">{r.customerName || 'Client'}</span></span>
+                      <span className="dl-mcard-mid"><span className="dl-name">{r.customerName || 'Client'}</span>{r.marketGroup && <GroupBadge />}</span>
                       <span className="dl-mcard-bot muted" style={{ fontSize: 12.5 }}>
                         {itemCount(r)} article{itemCount(r) > 1 ? 's' : ''} · <PayBadge r={r} /> · {dateTime(lastAt(r))}
                       </span>
                     </button>
                     {PREP.includes(stepOf(r)) && <div style={{ padding: '0 16px 10px' }}><PrepProgress step={stepOf(r)} /></div>}
-                    {nextAction(stepOf(r)) && <div className="rq-card-actions">{rowActions(r)}</div>}
+                    {rowActions(r) && <div className="rq-card-actions">{rowActions(r)}</div>}
                   </li>
                 ))}
               </ul>
@@ -221,7 +224,7 @@ export default function Requests() {
                     <tr key={r.id} className={`dl-row ${openId === r.id ? 'is-open' : ''}`} tabIndex={0}
                       onClick={() => setOpenId(r.id)} onKeyDown={(e) => { if (e.key === 'Enter') setOpenId(r.id) }}>
                       <td>
-                        <div className="dl-name dl-ellipsis">{r.customerName || 'Client'}</div>
+                        <div className="dl-name dl-ellipsis">{r.customerName || 'Client'}{r.marketGroup && <> <GroupBadge /></>}</div>
                         <div className="dl-sub muted dl-ellipsis">{r.deliveryAddress}</div>
                       </td>
                       <td>{itemCount(r)} article{itemCount(r) > 1 ? 's' : ''}</td>
@@ -247,7 +250,9 @@ export default function Requests() {
 
       <Modal open={!!rejecting} onClose={() => setRejecting(null)}
         title={rejecting && stepOf(rejecting) !== 'NEW' ? 'Annuler cette commande ?' : 'Refuser cette commande ?'}
-        subtitle={rejecting?.paidAt
+        subtitle={rejecting?.marketGroup && stepOf(rejecting) === 'NEW'
+          ? 'Le client est livré sans vos articles, et le prix est ajusté pour lui.'
+          : rejecting?.paidAt
           ? `Elle a été payée en ligne : votre client est remboursé automatiquement (${fcfa(grandTotal(rejecting) ?? articlesTotal(rejecting))}).`
           : 'Votre client ne sera pas livré. Il est prévenu par SMS.'}
         footer={<><Button variant="ghost" onClick={() => setRejecting(null)}>Garder la commande</Button><Button variant="danger" loading={busy} onClick={reject}>{rejecting && stepOf(rejecting) !== 'NEW' ? 'Annuler la commande' : 'Refuser la commande'}</Button></>} />
@@ -268,15 +273,16 @@ function RequestDrawer({ r, onClose, actions }) {
             <div style={{ flex: 1, minWidth: 0 }}>
               <span className="label-caps">Commande reçue</span>
               <div className="dl-dtitle">{r.customerName || 'Client'}</div>
-              <div className="dl-dmeta"><StepBadge step={step} /><PayBadge r={r} /><span className="muted">Reçue le {dateTime(r.createdAt)}</span></div>
+              <div className="dl-dmeta"><StepBadge step={step} />{r.marketGroup ? <GroupBadge /> : <PayBadge r={r} />}<span className="muted">Reçue le {dateTime(r.createdAt)}{r.marketGroup ? ' · via DEM Market' : ''}</span></div>
             </div>
             <IconButton icon={X} label="Fermer" size="sm" variant="plain" onClick={onClose} />
           </div>
 
           <div className="scroll-y dl-dbody">
+            {r.marketGroup && step === 'NEW' && <section className="dl-sec"><GroupCountdown r={r} /></section>}
             {PREP.includes(step) && <section className="dl-sec"><PrepProgress step={step} /></section>}
             <section className="dl-sec">
-              <h3 className="label-caps dl-sec-title">Articles</h3>
+              <h3 className="label-caps dl-sec-title">{r.marketGroup ? 'Vos articles' : 'Articles'}</h3>
               <ul className="rq-items">
                 {(r.items ?? []).map((it, i) => (
                   <li key={i}>
@@ -286,6 +292,9 @@ function RequestDrawer({ r, onClose, actions }) {
                   </li>
                 ))}
               </ul>
+              {r.marketGroup ? (
+                <div className="mg-pro-part"><strong>Votre part</strong><strong className="num">{fcfa(articlesTotal(r))}</strong></div>
+              ) : <>
               <div className="dl-row-price"><span className="muted">Total articles</span><span className="num">{fcfa(articlesTotal(r))}</span></div>
               {delivery && <div className="dl-row-price"><span className="muted">Livraison{delivery.pickupArea ? ` depuis ${delivery.pickupArea}` : ''}</span><span className="num">{fcfa(delivery.total ?? (Number(delivery.price) || 0) + (Number(delivery.demFee) || 0))}</span></div>}
               {total != null
@@ -296,7 +305,14 @@ function RequestDrawer({ r, onClose, actions }) {
                   {r.paymentTiming === 'NOW' ? (r.paidAt ? 'Payée en ligne par le client.' : 'Paiement en ligne en attente.') : 'Le client paie à l’arrivée du coursier.'}
                 </div>
               )}
+              </>}
             </section>
+            {r.marketGroup && (step === 'NEW' || PREP.includes(step)) && (
+              <section className="dl-sec">
+                <GroupInfo r={r} />
+                {step === 'NEW' && <p className="mg-pro-note" style={{ marginTop: 12 }}>Vous ne voyez que vos articles. Le nom des autres boutiques reste caché.</p>}
+              </section>
+            )}
 
             <section className="dl-sec">
               <h3 className="label-caps dl-sec-title">Client</h3>
