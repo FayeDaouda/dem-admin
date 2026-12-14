@@ -17,6 +17,7 @@ import TabBar from '../components/TabBar'
 import { useUrlTab } from '../lib/useUrlTab'
 import DeliveryZoneTab from './DeliveryZoneTab'
 import InfoTip from '../components/InfoTip'
+import Fold from '../components/Fold'
 import { useDakarVille } from './tarifs/shared'
 import PricingModeSection from './tarifs/PricingModeSection'
 import DakarGridSection from './tarifs/DakarGridSection'
@@ -91,8 +92,8 @@ export default function Config() {
         {tab === 'tarifs'    && <PrixTab rights={rights} />}
         {tab === 'pass'      && <PassTab rights={rights} />}
         {tab === 'dempro'    && <DemProTab rights={rights} />}
-        {tab === 'surge'     && (rights.tariffBlocks ? <PeakTab canEdit={rights.edit} legacy={<SurgeTab canEdit={rights.edit} />} /> : <SurgeTab canEdit={rights.edit} />)}
-        {tab === 'zone'      && (rights.tariffBlocks ? <ZonesTab canEdit={rights.edit} /> : <DeliveryZoneTab canEdit={rights.edit} />)}
+        {tab === 'surge'     && (rights.tariffBlocks ? <PeakTab canEdit={rights.edit} legacy={<SurgeTab canEdit={rights.edit} />} /> : <Fold id="pointe-ancien" title="Heures de pointe"><SurgeTab canEdit={rights.edit} /></Fold>)}
+        {tab === 'zone'      && (rights.tariffBlocks ? <ZonesTab canEdit={rights.edit} /> : <Fold id="zone-cercle" title="Zone de livraison"><DeliveryZoneTab canEdit={rights.edit} /></Fold>)}
         {tab === 'horszone'  && rights.tariffBlocks && <OutOfZoneTab canEdit={rights.edit} />}
         {tab === 'technique' && <TechTab rights={rights} />}
       </div>
@@ -214,14 +215,14 @@ function PrixTab({ rights }) {
     <div>
       {rights.tariffBlocks && (
         <>
-          <PricingModeSection dv={dv} canEdit={rights.edit} />
-          <DakarGridSection dv={dv} canEdit={rights.edit} connectionFee={connectionFee} />
-          <PriceTypesSection dv={dv} canEdit={rights.edit} />
-          <TryRouteSection dv={dv} />
-          <ApproachSection />
-          <FlatPromoSection />
-          <CashFeeSection />
-          <MissionSettingsSection />
+          <Fold id="tarifs-service" title="Tarification en service"><PricingModeSection dv={dv} canEdit={rights.edit} /></Fold>
+          <Fold id="tarifs-grille" title="Tarif Dakar ville"><DakarGridSection dv={dv} canEdit={rights.edit} connectionFee={connectionFee} /></Fold>
+          <Fold id="tarifs-types" title="Prix par type de course"><PriceTypesSection dv={dv} canEdit={rights.edit} /></Fold>
+          <Fold id="tarifs-essai" title="Essayer un trajet et cas de test"><TryRouteSection dv={dv} /></Fold>
+          <Fold id="tarifs-approche" title="Approche des coursiers"><ApproachSection /></Fold>
+          <Fold id="tarifs-promo" title="Promotion prix unique"><FlatPromoSection /></Fold>
+          <Fold id="tarifs-especes" title="Frais sur les courses en espèces"><CashFeeSection /></Fold>
+          <Fold id="tarifs-mission" title="Mission"><MissionSettingsSection /></Fold>
         </>
       )}
 
@@ -293,8 +294,8 @@ function Simulation({ base, perKm, connectionFee }) {
 function PassTab({ rights }) {
   return (
     <div>
-      {rights.tariffBlocks && <PassLivreursSection />}
-      {rights.passSettings && <div style={{ marginTop: 16 }}><PassForfaitSettings /></div>}
+      {rights.tariffBlocks && <Fold id="pass-livreurs" title="Pass coursiers"><PassLivreursSection /></Fold>}
+      {rights.passSettings && <div style={{ marginTop: 16 }}><Fold id="pass-forfait" title="Forfait des pass"><PassForfaitSettings /></Fold></div>}
     </div>
   )
 }
@@ -308,7 +309,7 @@ function DemProTab({ rights }) {
 
   return (
     <div>
-      <ConfigBlock title="Paiement intégré DEM Pro" keys={['dem_pro_commission_rate']} config={config} canEdit={rights.edit} onSaved={onSaved} />
+      <Fold id="dempro-paiement" title="Paiement intégré DEM Pro"><ConfigBlock title="Paiement intégré DEM Pro" keys={['dem_pro_commission_rate']} config={config} canEdit={rights.edit} onSaved={onSaved} /></Fold>
 
       {/* Paliers Starter/Business/Premium : réglés dans DEM Pro > Offres DEM Pro
           (prix, limites, interrupteur et suivi au même endroit). */}
@@ -334,13 +335,15 @@ function TechTab({ rights }) {
   const { config, setConfig, error } = useAppConfig()
   if (!config) return <ConfigLoading error={error} />
   return (
-    <ConfigBlock
-      title="Suivi du coursier en course"
-      keys={['driver_location_interval_sec']}
-      config={config}
-      canEdit={rights.edit}
-      onSaved={d => setConfig(c => ({ ...c, ...d }))}
-    />
+    <Fold id="technique-suivi" title="Suivi du coursier en course">
+      <ConfigBlock
+        title="Suivi du coursier en course"
+        keys={['driver_location_interval_sec']}
+        config={config}
+        canEdit={rights.edit}
+        onSaved={d => setConfig(c => ({ ...c, ...d }))}
+      />
+    </Fold>
   )
 }
 

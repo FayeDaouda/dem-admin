@@ -1,3 +1,4 @@
+import Fold from '../../components/Fold'
 import { C, card, h2, h3, input, btnPrimary, btnSecondary, fmtF, peakAdd, useDakarVille, same } from './shared'
 
 // ── Heures de pointe (maquette lot 40, écran 3) ─────────────────────────────
@@ -24,6 +25,7 @@ export default function PeakTab({ canEdit, legacy }) {
 
   return (
     <div>
+      <Fold id="pointe-supplement" title="Supplément heures de pointe">
       <section aria-labelledby="t-pointe" style={{ ...card, gap: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -98,6 +100,7 @@ export default function PeakTab({ canEdit, legacy }) {
           </div>
         )}
       </section>
+      </Fold>
 
       <details style={{ background: 'rgba(255,255,255,.55)', border: '1px solid rgba(0,119,182,.14)', borderRadius: 14, padding: '14px 18px' }}>
         <summary style={{ cursor: 'pointer', fontSize: 14, fontWeight: 800, color: C.text }}>Ancien coefficient de pointe · <span style={{ color: '#64748b', fontWeight: 700 }}>utilisé seulement par les anciennes tarifications</span></summary>

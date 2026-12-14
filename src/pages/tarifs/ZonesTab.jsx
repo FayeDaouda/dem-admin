@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import AddressField from '../../components/AddressField'
 import DeliveryZoneTab from '../DeliveryZoneTab'
 import ZonesMap from './ZonesMap'
+import Fold from '../../components/Fold'
 import { C, card, h2, input, btnPrimary, btnSecondary, btnSoft, pill, ZONE_COLORS, ZONE_DARK, useDakarVille, same } from './shared'
 import { findZone, nearestOutside, misplacedQuartiers, norm, round5 } from './geo'
 
@@ -88,6 +89,7 @@ export default function ZonesTab({ canEdit }) {
 
   return (
     <div>
+      <Fold id="zones-carte" title="Carte des zones">
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start', marginBottom: 18 }}>
         <section aria-labelledby="t-carte" style={{ ...card, flex: '3 1 640px', minWidth: 0, marginBottom: 0, padding: '16px 18px', gap: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -172,7 +174,9 @@ export default function ZonesTab({ canEdit }) {
           </section>
         </aside>
       </div>
+      </Fold>
 
+      <Fold id="zones-quartiers" title="Quartiers par zone">
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12, marginBottom: 18 }}>
         {draft.zones.map((z, zi) => {
           const list = draft.quartiers.map((q, i) => ({ q, i })).filter(({ q }) => q.zone === z.id)
@@ -224,6 +228,7 @@ export default function ZonesTab({ canEdit }) {
           <span style={{ fontSize: 11.5, color: '#7a1a12' }}>Et toute adresse en dehors des 13 zones. Ces noms servent au message (« … est à Guédiawaye ») et aux demandes par commune.</span>
         </article>
       </div>
+      </Fold>
 
       <details style={{ background: 'rgba(255,255,255,.55)', border: '1px solid rgba(0,119,182,.14)', borderRadius: 14, padding: '14px 18px' }}>
         <summary style={{ cursor: 'pointer', fontSize: 14, fontWeight: 800, color: C.text }}>Ancienne zone de livraison (cercle) · <span style={{ color: '#64748b', fontWeight: 700 }}>utilisée seulement par les anciennes tarifications</span></summary>

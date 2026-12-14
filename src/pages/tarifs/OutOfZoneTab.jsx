@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import api from '../../lib/api'
+import Fold from '../../components/Fold'
 import { C, card, h2, input, btnPrimary, btnSecondary, btnSoft, useDakarVille, same, errMsg } from './shared'
 
 // ── Hors zone (maquette lot 40, écran 8) ─────────────────────────────────────
@@ -47,6 +48,7 @@ export default function OutOfZoneTab({ canEdit }) {
 
   return (
     <div>
+      <Fold id="horszone-message" title="Message et demandes hors zone">
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start', marginBottom: 18 }}>
         <section aria-labelledby="t-msg" style={{ ...card, flex: '1 1 460px', minWidth: 0, marginBottom: 0, gap: 12 }}>
           <h2 id="t-msg" style={h2}>Message affiché au client</h2>
@@ -99,8 +101,10 @@ export default function OutOfZoneTab({ canEdit }) {
           )}
         </section>
       </div>
+      </Fold>
 
       {w && (
+        <Fold id="horszone-prevenir" title="À prévenir avant la mise en service">
         <section aria-labelledby="t-pro" style={{ background: '#fff8eb', border: '1px solid rgba(245,158,11,.4)', borderRadius: 16, padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <h2 id="t-pro" style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#7c4a03' }}>À prévenir avant la mise en service</h2>
@@ -133,6 +137,7 @@ export default function OutOfZoneTab({ canEdit }) {
           </div>
           <button onClick={load} style={{ ...btnSoft, alignSelf: 'flex-start' }}>Recompter</button>
         </section>
+        </Fold>
       )}
     </div>
   )
