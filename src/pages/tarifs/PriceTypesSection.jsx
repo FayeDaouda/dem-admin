@@ -37,6 +37,13 @@ export default function PriceTypesSection({ dv, canEdit }) {
   const setType = (k, patch) => setDraft(d => ({ ...d, types: { ...d.types, [k]: { ...d.types[k], ...patch } } }))
   const grid = (a, b) => (a === b ? draft.nearPrice : draft.matrix[a - 1][b - 1])
   const missionFee = mission?.fee ?? null
+  const roundTripPct = mission?.roundTripDiscountPct ?? 15
+  // Aller-retour (mission.js, serveur) : grille aller + grille retour, moins
+  // la remise aller-retour arrondie à 50 F, plus le forfait Mission
+  const roundTrip = (a, b) => {
+    const legs = grid(a, b) + grid(b, a)
+    return legs - Math.round((legs * roundTripPct) / 100 / 50) * 50 + (missionFee ?? 0)
+  }
 
   const typeCard = (k, { name, sub, icon, bg, switchProps, extra, note }) => {
     const t = draft.types[k]
@@ -107,7 +114,7 @@ export default function PriceTypesSection({ dv, canEdit }) {
           name: 'Course simple', sub: 'Colis, paiement à la livraison, groupée', icon: 'S', bg: `linear-gradient(135deg, ${C.cyan}, ${C.blue})`,
           switchProps: { on: true, disabled: true, label: 'Course simple : toujours ouverte' },
           extra: [['Prix', `${fmtF(draft.nearPrice)} à ${fmtF(Math.max(...draft.matrix.flat()))}`], ['Coursier', 'prix − mise en relation'], ['DEM', 'mise en relation']],
-          note: 'C’est la grille VF3 telle quelle. Le colis et l’espèces n’ajoutent plus rien.',
+          note: 'C’est la grille Dakar ville telle quelle. Le colis et l’espèces n’ajoutent plus rien.',
         })}
         {typeCard('EXPRESS', {
           name: 'Express', sub: 'Prise en charge en priorité', icon: 'E', bg: 'linear-gradient(135deg, #f59e0b, #d97706)',
@@ -126,9 +133,10 @@ export default function PriceTypesSection({ dv, canEdit }) {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, borderRadius: 12, background: '#f1f7fb', padding: '10px 12px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><span>Forfait Mission</span><b style={{ color: C.navy }}>{missionFee != null ? `+ ${fmtF(missionFee)}` : '—'}</b></div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><span>Forfait par type d’objet, attente, aller-retour</span><b style={{ color: C.navy }}>dans Mission</b></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><span>Remise aller-retour</span><b style={{ color: C.navy }}>− {roundTripPct} %</b></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><span>Mermoz ⇄ Médina (aller-retour)</span><b style={{ color: C.navy }}>{missionFee != null ? fmtF(roundTrip(1, 3)) : '—'}</b></div>
           </div>
-          <span style={{ fontSize: 12, lineHeight: 1.45, color: C.muted }}>Mission garde sa fenêtre à part, sans changement. Son forfait s’ajoute au prix de la course de la grille.</span>
+          <span style={{ fontSize: 12, lineHeight: 1.45, color: C.muted }}>Une Mission se calcule comme une tournée, trajet par trajet : chaque trajet prend le prix de la grille de ses zones, puis le forfait Mission s’ajoute. Aller-retour : grille aller + grille retour, moins la remise aller-retour, plus le forfait. Forfaits, attente et remise se règlent dans Mission.</span>
           <button type="button" onClick={() => document.getElementById('mission-settings')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} style={{ ...btnSoft, alignSelf: 'flex-start' }}>Régler dans Mission ↓</button>
         </article>
       </div>
@@ -159,6 +167,12 @@ export default function PriceTypesSection({ dv, canEdit }) {
                   </tr>
                 )
               })}
+              <tr style={{ borderTop: '1px solid #eef4f8' }}>
+                <td style={{ padding: '9px 12px', fontWeight: 600 }}>Mermoz ⇄ Médina (aller-retour)</td>
+                <td style={{ padding: '9px 12px', textAlign: 'right', color: C.muted }}>—</td>
+                <td style={{ padding: '9px 12px', textAlign: 'right', color: C.muted }}>—</td>
+                <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: C.navy }}>{missionFee != null ? fmtF(roundTrip(1, 3)) : '—'}</td>
+              </tr>
             </tbody>
           </table>
         </div>

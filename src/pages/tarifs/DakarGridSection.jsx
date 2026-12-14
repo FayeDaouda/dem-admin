@@ -46,12 +46,12 @@ export default function DakarGridSection({ dv, canEdit, connectionFee }) {
     <section aria-labelledby="t-dakar" style={{ ...card, gap: 18 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-          <h2 id="t-dakar" style={h2}>Dakar ville · grille VF3</h2>
+          <h2 id="t-dakar" style={h2}>Tarif Dakar ville</h2>
           <span style={{ fontSize: 12.5, color: C.muted }}>Le prix suit la vraie distance par la route entre les deux zones. Le client paie exactement le prix affiché.</span>
         </div>
         {canEdit && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button onClick={() => { if (window.confirm('Remettre la grille, les zones et tous les réglages Dakar ville du document VF3 ?')) dv.reset() }} disabled={dv.saving} style={btnSecondary}>Remettre la grille VF3</button>
+            <button onClick={() => { if (window.confirm('Remettre la grille, les zones et tous les réglages Dakar ville par défaut ?')) dv.reset() }} disabled={dv.saving} style={btnSecondary}>Remettre la grille par défaut</button>
             <button onClick={() => dv.save()} disabled={!n || dv.saving} style={{ ...btnPrimary, opacity: n ? 1 : 0.55, cursor: n ? 'pointer' : 'default' }}>
               {dv.saving ? 'Enregistrement…' : n ? `Enregistrer · ${n} changement${n > 1 ? 's' : ''}` : 'Enregistré'}
             </button>

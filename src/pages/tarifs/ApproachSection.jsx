@@ -79,7 +79,7 @@ export default function ApproachSection() {
           </section>
 
           <section style={{ borderRadius: 14, padding: '14px 18px', background: 'rgba(0,180,216,.10)', border: '1px solid rgba(0,180,216,.35)', fontSize: 13, lineHeight: 1.5 }}>
-            <b>Pourquoi ce suivi ?</b> Le prix VF3 ne paie que le trajet départ → arrivée. Si les coursiers font souvent plus de {data.farKm} km pour aller chercher le colis, la grille ou la répartition des coursiers doit être revue. Chaque course enregistre désormais sa distance d’approche.
+            <b>Pourquoi ce suivi ?</b> Le prix Dakar ville ne paie que le trajet départ → arrivée. Si les coursiers font souvent plus de {data.farKm} km pour aller chercher le colis, la grille ou la répartition des coursiers doit être revue. Chaque course enregistre désormais sa distance d’approche.
           </section>
         </>
       )}

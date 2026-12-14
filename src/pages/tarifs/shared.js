@@ -49,7 +49,7 @@ export const ZONE_COLORS = ['#4ba9c6', '#6bc6e0', '#a0dceb', '#3173ad', '#07135a
 export const ZONE_DARK = [true, true, false, true, true, true, false, false, true, true, true, true, true]
 
 export const MODE_INFO = {
-  DAKAR_VILLE: { title: 'Dakar ville · 13 zones', desc: 'Grille VF3 de 900 à 2 600 F, tout compris. Hors des 13 zones, la course est refusée.', short: '900 à 2 600 F · hors zone refusée' },
+  DAKAR_VILLE: { title: 'Dakar ville · 13 zones', desc: 'Grille de 900 à 2 600 F, tout compris. Hors des 13 zones, la course est refusée.', short: '900 à 2 600 F · hors zone refusée' },
   ZONES_50: { title: 'Grille 50 zones', desc: 'Ancienne grille : Dakar et banlieue (Pikine, Guédiawaye, Keur Massar, Rufisque).', short: 'Dakar + banlieue' },
   DISTANCE: { title: 'Prix à la distance', desc: 'Ancien calcul : prix de base + prix par km, distance par la route.', short: 'Prix de base + prix par km' },
 }

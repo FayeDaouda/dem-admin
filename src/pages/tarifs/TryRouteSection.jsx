@@ -93,7 +93,7 @@ export default function TryRouteSection({ dv }) {
 
       <section aria-labelledby="t-cas" style={{ ...card, gap: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <h2 id="t-cas" style={h2}>Cas de test VF3</h2>
+          <h2 id="t-cas" style={h2}>Cas de test</h2>
           <span style={{ ...pill('ok'), fontSize: 12, padding: '6px 12px' }}>Relancés à chaque enregistrement de la grille</span>
         </div>
         {casesError && <span role="alert" style={{ fontSize: 12.5, color: C.danger }}>{casesError}</span>}
@@ -120,7 +120,7 @@ export default function TryRouteSection({ dv }) {
             </tbody>
           </table>
         </div>
-        <span style={{ fontSize: 12, color: C.muted }}>Prix attendus du document VF3. « Différent » après un changement de prix voulu : normal.</span>
+        <span style={{ fontSize: 12, color: C.muted }}>Prix attendus du document de tarification. « Différent » après un changement de prix voulu : normal.</span>
       </section>
     </>
   )
