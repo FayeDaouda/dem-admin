@@ -7,14 +7,17 @@ import TabBar from '../components/TabBar'
 import MarketAds from './MarketAds'
 import MarketUniverses from './MarketUniverses'
 import MarketHidden from './MarketHidden'
+import MarketGroup, { MotoIcon } from './MarketGroup'
 
 // Admin › DEM Market (dem.sn/market) : Publicités (Commercial, Marketing),
-// Univers (Super seul), Masqués (Commercial, Service client). Le Super voit tout.
+// Univers (Super seul), Masqués (Commercial, Service client), Panier groupé
+// (Super seul). Le Super voit tout.
 const MARKET_URL = 'https://dem.sn/market'
 const TABS = [
   { key: 'pubs',    label: 'Publicités', icon: Megaphone,  roles: ['COMMERCIAL', 'MARKETING'], subtitle: 'Espaces publicitaires loués sur dem.sn/market. Les vues et les clics se comptent tout seuls.' },
   { key: 'univers', label: 'Univers',    icon: LayoutGrid, roles: [],                          subtitle: 'Les univers rangent les boutiques en onglets sur dem.sn/market.' },
   { key: 'masques', label: 'Masqués',    icon: EyeOff,     roles: ['COMMERCIAL', 'SERVICE_CLIENT'], subtitle: 'Boutiques et produits retirés du Market par l’équipe.' },
+  { key: 'groupe',  label: 'Panier groupé', icon: MotoIcon, roles: [],                          subtitle: 'Un seul coursier pour 2 ou 3 boutiques du même panier. Seul le Super change ces réglages.' },
 ]
 
 export default function Market() {
@@ -42,5 +45,6 @@ export default function Market() {
   if (tab === 'pubs') return <MarketAds header={header} />
   if (tab === 'univers') return <MarketUniverses header={header} />
   if (tab === 'masques') return <MarketHidden header={header} />
+  if (tab === 'groupe') return <MarketGroup header={header} />
   return header(null)
 }
