@@ -173,7 +173,7 @@ export default function MissionSettingsSection() {
   const open = data.enabled
 
   return (
-    <div style={{ ...glass, padding: '18px 20px', marginBottom: 16 }}>
+    <div id="mission-settings" style={{ ...glass, padding: '18px 20px', marginBottom: 16, scrollMarginTop: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 6 }}>
         <h2 style={{ fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
           <ShoppingBag size={16} /> Mission · on récupère pour vous
