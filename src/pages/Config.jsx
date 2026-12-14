@@ -17,6 +17,15 @@ import TabBar from '../components/TabBar'
 import { useUrlTab } from '../lib/useUrlTab'
 import DeliveryZoneTab from './DeliveryZoneTab'
 import InfoTip from '../components/InfoTip'
+import { useDakarVille } from './tarifs/shared'
+import PricingModeSection from './tarifs/PricingModeSection'
+import DakarGridSection from './tarifs/DakarGridSection'
+import PriceTypesSection from './tarifs/PriceTypesSection'
+import TryRouteSection from './tarifs/TryRouteSection'
+import ApproachSection from './tarifs/ApproachSection'
+import ZonesTab from './tarifs/ZonesTab'
+import PeakTab from './tarifs/PeakTab'
+import OutOfZoneTab from './tarifs/OutOfZoneTab'
 
 // ── Réglages /admin/config, rangés par sujet ──────────────────────────────────
 const CONFIG_META = {
@@ -48,12 +57,15 @@ const READ_ONLY_NOTE = 'Modification réservée au Super Admin.'
 // Onglets par sujet (avant : un seul onglet « Tarifs » mêlant prix, pass,
 // DEM Pro et un réglage technique). La clé « tarifs » est gardée pour les
 // liens existants (?tab=tarifs).
+// Lot 40 (14/12) : tarification « Dakar ville » VF3 — zones dessinées,
+// heures de pointe en montant fixe ou %, onglet Hors zone (tarifs/*).
 const CONFIG_TABS = [
   { key: 'tarifs',    label: 'Prix des courses' },
+  { key: 'zone',      label: 'Zones et quartiers' },
+  { key: 'surge',     label: 'Heures de pointe' },
+  { key: 'horszone',  label: 'Hors zone' },
   { key: 'pass',      label: 'Pass coursiers' },
   { key: 'dempro',    label: 'DEM Pro' },
-  { key: 'surge',     label: 'Heures de pointe' },
-  { key: 'zone',      label: 'Zone de livraison' },
   { key: 'technique', label: 'Réglage technique' },
 ]
 
@@ -66,7 +78,9 @@ export default function Config() {
     edit:         canSee(role, ACTION_ROLES.configEdit),
   }
   // Pass coursiers : rien à montrer à un rôle qui ne voit ni les pass ni leurs réglages.
-  const tabs = CONFIG_TABS.filter(t => t.key !== 'pass' || rights.tariffBlocks || rights.passSettings)
+  const tabs = CONFIG_TABS
+    .filter(t => t.key !== 'pass' || rights.tariffBlocks || rights.passSettings)
+    .filter(t => t.key !== 'horszone' || rights.tariffBlocks)
   const [tab, setTab] = useUrlTab(tabs)
 
   return (
@@ -77,8 +91,9 @@ export default function Config() {
         {tab === 'tarifs'    && <PrixTab rights={rights} />}
         {tab === 'pass'      && <PassTab rights={rights} />}
         {tab === 'dempro'    && <DemProTab rights={rights} />}
-        {tab === 'surge'     && <SurgeTab canEdit={rights.edit} />}
-        {tab === 'zone'      && <DeliveryZoneTab canEdit={rights.edit} />}
+        {tab === 'surge'     && (rights.tariffBlocks ? <PeakTab canEdit={rights.edit} legacy={<SurgeTab canEdit={rights.edit} />} /> : <SurgeTab canEdit={rights.edit} />)}
+        {tab === 'zone'      && (rights.tariffBlocks ? <ZonesTab canEdit={rights.edit} /> : <DeliveryZoneTab canEdit={rights.edit} />)}
+        {tab === 'horszone'  && rights.tariffBlocks && <OutOfZoneTab canEdit={rights.edit} />}
         {tab === 'technique' && <TechTab rights={rights} />}
       </div>
     </div>
@@ -181,6 +196,7 @@ function ConfigLoading({ error }) {
 // endpoints /admin/zone-fares/*), puis le tarif au km hors zone.
 function PrixTab({ rights }) {
   const { config, setConfig, error } = useAppConfig()
+  const dv = useDakarVille()
   const [connectionFee, setConnectionFee] = useState(100)
 
   useEffect(() => {
@@ -189,25 +205,53 @@ function PrixTab({ rights }) {
       .catch(() => {})
   }, [])
 
+  const mode = dv.data?.mode
+  const legacyState = (m, word) => (mode === m ? 'en service' : `${word}, gardé${word.endsWith('e') ? 'e' : ''} tel${word.endsWith('e') ? 'le' : ''} quel${word.endsWith('e') ? 'le' : ''}`)
+  const fold = { background: 'rgba(255,255,255,.55)', border: '1px solid rgba(0,119,182,.14)', borderRadius: 14, padding: '14px 18px', marginBottom: 10 }
+  const summary = { cursor: 'pointer', fontSize: 14, fontWeight: 800, color: '#0f2942' }
+
   return (
     <div>
-      {rights.tariffBlocks && <FlatPromoSection />}
-      {rights.tariffBlocks && <CashFeeSection />}
-      {rights.tariffBlocks && <PackageSurchargeSection />}
-      {rights.tariffBlocks && <MissionSettingsSection />}
-      {rights.tariffBlocks && <ZoneMatrixSection />}
-
-      {!config ? <ConfigLoading error={error} /> : (
-        <ConfigBlock
-          title="Tarif hors zone"
-          keys={['base_fare_delivery', 'price_per_km']}
-          config={config}
-          canEdit={rights.edit}
-          onSaved={d => setConfig(c => ({ ...c, ...d }))}
-        >
-          {draft => <Simulation base={draft.base_fare_delivery} perKm={draft.price_per_km} connectionFee={connectionFee} />}
-        </ConfigBlock>
+      {rights.tariffBlocks && (
+        <>
+          <PricingModeSection dv={dv} canEdit={rights.edit} />
+          <DakarGridSection dv={dv} canEdit={rights.edit} connectionFee={connectionFee} />
+          <PriceTypesSection dv={dv} canEdit={rights.edit} />
+          <TryRouteSection dv={dv} />
+          <ApproachSection />
+          <FlatPromoSection />
+          <CashFeeSection />
+          <MissionSettingsSection />
+        </>
       )}
+
+      <section aria-label="Anciennes tarifications">
+        {rights.tariffBlocks && (
+          <details style={fold}>
+            <summary style={summary}>Grille 50 zones (Dakar et banlieue) · <span style={{ color: '#64748b', fontWeight: 700 }}>{legacyState('ZONES_50', 'éteinte')}</span></summary>
+            <div style={{ marginTop: 14 }}>
+              <ZoneMatrixSection />
+              <PackageSurchargeSection />
+            </div>
+          </details>
+        )}
+        <details style={fold} open={!rights.tariffBlocks}>
+          <summary style={summary}>Prix à la distance (base + prix par km) · <span style={{ color: '#64748b', fontWeight: 700 }}>{legacyState('DISTANCE', 'éteint')}</span></summary>
+          <div style={{ marginTop: 14 }}>
+            {!config ? <ConfigLoading error={error} /> : (
+              <ConfigBlock
+                title="Tarif hors zone"
+                keys={['base_fare_delivery', 'price_per_km']}
+                config={config}
+                canEdit={rights.edit}
+                onSaved={d => setConfig(c => ({ ...c, ...d }))}
+              >
+                {draft => <Simulation base={draft.base_fare_delivery} perKm={draft.price_per_km} connectionFee={connectionFee} />}
+              </ConfigBlock>
+            )}
+          </div>
+        </details>
+      </section>
     </div>
   )
 }
