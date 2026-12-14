@@ -94,7 +94,7 @@ export default function OutOfZoneTab({ canEdit }) {
                   </div>
                 ))}
               </div>
-              <span style={{ fontSize: 12, color: C.muted }}>Compte le départ ou l’arrivée hors zone. Utile pour choisir où ouvrir après Dakar (le document VF3 prévoit Pikine et Guédiawaye d’abord).</span>
+              <span style={{ fontSize: 12, color: C.muted }}>Compte le départ ou l’arrivée hors zone. Utile pour choisir où ouvrir après Dakar (le document de tarification prévoit Pikine et Guédiawaye d’abord).</span>
             </>
           )}
         </section>

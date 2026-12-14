@@ -51,7 +51,7 @@ export default function DakarGridSection({ dv, canEdit, connectionFee }) {
         </div>
         {canEdit && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button onClick={() => { if (window.confirm('Remettre la grille, les zones et tous les réglages Dakar ville du document VF3 ?')) dv.reset() }} disabled={dv.saving} style={btnSecondary}>Remettre la grille VF3</button>
+            <button onClick={() => { if (window.confirm('Remettre la grille, les zones et tous les réglages Dakar ville par défaut ?')) dv.reset() }} disabled={dv.saving} style={btnSecondary}>Remettre la grille par défaut</button>
             <button onClick={() => dv.save()} disabled={!n || dv.saving} style={{ ...btnPrimary, opacity: n ? 1 : 0.55, cursor: n ? 'pointer' : 'default' }}>
               {dv.saving ? 'Enregistrement…' : n ? `Enregistrer · ${n} changement${n > 1 ? 's' : ''}` : 'Enregistré'}
             </button>
