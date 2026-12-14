@@ -5,7 +5,7 @@ import { ArrowRightLeft, Ban, ChevronRight, GripVertical, Inbox, Truck, Check, C
 import { fcfa, timeAgo } from '../lib/format'
 import { Button, Skeleton } from './ui'
 import { stepOf, STEP_LABEL, PREP, itemCount, articlesTotal, grandTotal, lastAt, nextAction, moveRule } from './requestSteps'
-import { PayBadge, StepBadge } from './RequestBadges'
+import { GroupBadge, PayBadge, StepBadge } from './RequestBadges'
 
 // Commandes reçues en colonnes (comptoir, tablette, ordinateur) :
 //   Nouvelles → En cours (Acceptée / En préparation / Prête) → En livraison
@@ -84,7 +84,7 @@ export default function RequestsBoard({ requests, busyId, openId, onOpen, onMove
   }
 
   const laneProps = (laneId) => {
-    const rule = drag ? moveRule(drag.step, laneId) : null
+    const rule = drag ? moveRule(drag.step, laneId, drag.r) : null
     return {
       onDragOver: (e) => {
         if (!drag) return
@@ -143,7 +143,7 @@ export default function RequestsBoard({ requests, busyId, openId, onOpen, onMove
                       {list.map(r => (
                         <BoardCard key={r.id} r={r} now={now} hintId={hintId} busy={busyId === r.id} disabled={!!busyId && busyId !== r.id}
                           open={openId === r.id} dragging={drag?.id === r.id}
-                          onDragStart={(step) => requestAnimationFrame(() => setDrag({ id: r.id, step }))}
+                          onDragStart={(step) => requestAnimationFrame(() => setDrag({ id: r.id, step, r }))}
                           onDragEnd={endDrag} onOpen={() => onOpen(r.id)} onAct={() => onAct(r)}
                           onMove={(t) => onMove(r, t)} onReject={() => onReject(r)} />
                       ))}
@@ -176,7 +176,7 @@ export default function RequestsBoard({ requests, busyId, openId, onOpen, onMove
 function BoardCard({ r, now, hintId, busy, disabled, open, dragging, onDragStart, onDragEnd, onOpen, onAct, onMove, onReject }) {
   const step = stepOf(r)
   const movable = step === 'NEW' || PREP.includes(step)
-  const action = nextAction(step)
+  const action = nextAction(step, r)
   const name = r.customerName || 'Client'
   const n = itemCount(r)
   const items = (r.items ?? []).map(it => `${it.name}${(it.quantity ?? 1) > 1 ? ` ×${it.quantity}` : ''}`).join(', ')
@@ -205,6 +205,7 @@ function BoardCard({ r, now, hintId, busy, disabled, open, dragging, onDragStart
         <span className="rb-items">{n} article{n > 1 ? 's' : ''}{items ? ` · ${items}` : ''}</span>
         <span className="rb-card-meta">
           {step === 'DELIVERED' || step === 'CANCELLED' ? <StepBadge step={step} /> : <PayBadge r={r} />}
+          {r.marketGroup && <GroupBadge />}
           <span className={`rb-time ${late ? 'is-late' : ''}`} title={late ? 'En attente depuis plus de 15 minutes' : undefined}>
             {step === 'NEW' ? timeAgo(r.createdAt) : timeAgo(lastAt(r))}
           </span>
@@ -214,11 +215,11 @@ function BoardCard({ r, now, hintId, busy, disabled, open, dragging, onDragStart
 
       {movable && (
         <div className="rb-card-foot">
-          <MoveMenu step={step} name={name} disabled={busy || disabled} onMove={onMove} onReject={onReject} />
-          <Button size="sm" variant={step === 'READY' ? 'primary' : 'ghost'} icon={ActIcon} loading={busy} disabled={disabled}
+          <MoveMenu step={step} r={r} name={name} disabled={busy || disabled} onMove={onMove} onReject={onReject} />
+          {action && <Button size="sm" variant={step === 'READY' ? 'primary' : 'ghost'} icon={ActIcon} loading={busy} disabled={disabled}
             onClick={onAct} aria-label={action.label} className="rb-act">
             {SHORT[step]}
-          </Button>
+          </Button>}
         </div>
       )}
       {step === 'IN_DELIVERY' && r.orderId && (
@@ -233,13 +234,13 @@ function BoardCard({ r, now, hintId, busy, disabled, open, dragging, onDragStart
 // Menu « Déplacer » : les étapes possibles (vers l'avant), puis Refuser /
 // Annuler. Ouvert dans une couche au-dessus du tableau (jamais coupé par le
 // défilement des colonnes), navigation aux flèches, Échap pour fermer.
-function MoveMenu({ step, name, disabled, onMove, onReject }) {
+function MoveMenu({ step, r, name, disabled, onMove, onReject }) {
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState(null)
   const btn = useRef(null)
   const menu = useRef(null)
   const menuId = useId()
-  const targets = MOVE_TARGETS.filter(t => moveRule(step, t).ok)
+  const targets = MOVE_TARGETS.filter(t => moveRule(step, t, r).ok)
   const items = [
     ...targets.map(t => ({ key: t, label: moveLabel(step, t), run: () => onMove(t) })),
     { key: 'reject', label: step === 'NEW' ? 'Refuser la commande' : 'Annuler la commande', danger: true, run: onReject },

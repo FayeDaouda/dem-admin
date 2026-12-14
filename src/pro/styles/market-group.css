@@ -1,0 +1,28 @@
+/* Commande DEM Market groupée, côté boutique (maquette validée le 14/12) */
+.pro .rq-group-badge { background: #EEF9FC; color: #0077B6; gap: 6px; font-weight: 800; }
+.pro .mg-pro-hero {
+  position: relative; overflow: hidden; border-radius: 20px; padding: 18px 16px 16px; color: #FFFFFF;
+  background: radial-gradient(130% 90% at 85% 0%, #0A3A8C 0%, #03045E 55%, #020338 100%);
+}
+.pro .mg-pro-grid { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pro .mg-pro-eyebrow { position: relative; display: block; font-size: 11px; font-weight: 700; letter-spacing: .14em; color: #48CAE4; }
+.pro .mg-pro-timer {
+  position: relative; margin-top: 14px; display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 20px;
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+}
+.pro .mg-pro-ring { position: relative; flex: none; width: 76px; height: 76px; display: flex; align-items: center; justify-content: center; }
+.pro .mg-pro-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.pro .mg-pro-ring circle + circle { transition: stroke-dashoffset 1s linear; }
+.pro .mg-pro-min { display: flex; flex-direction: column; align-items: center; }
+.pro .mg-pro-min strong { font-size: 20px; font-weight: 900; }
+.pro .mg-pro-min span { font-size: 10px; font-weight: 700; color: #C9D6F2; }
+.pro .mg-pro-text { font-size: 13px; line-height: 1.5; color: #E4ECFA; }
+.pro .mg-pro-text strong { color: #FFFFFF; }
+.pro .mg-pro-part { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; padding: 14px 0 2px; border-top: 1px solid #EEF3F8; }
+.pro .mg-pro-part strong:first-child { font-size: 15px; }
+.pro .mg-pro-part strong:last-child { font-size: 24px; font-weight: 900; letter-spacing: -0.5px; }
+.pro .mg-pro-infos { display: flex; flex-direction: column; gap: 10px; font-size: 13px; color: #4A5A78; }
+.pro .mg-pro-infos > div { display: flex; gap: 10px; align-items: center; }
+.pro .mg-pro-badge { flex: none; width: 28px; height: 28px; border-radius: 9px; background: #EEF9FC; color: #0077B6; font-size: 12px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.pro .mg-pro-note { margin: 0; font-size: 12px; line-height: 1.5; color: #5A6480; }
+@media (prefers-reduced-motion: reduce) { .pro .mg-pro-ring circle + circle { transition: none; } }

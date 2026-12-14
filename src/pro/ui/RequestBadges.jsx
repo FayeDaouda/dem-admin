@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react'
+import { MotoIcon } from './MotoIcon'
 import { STEP_LABEL, PREP } from './requestSteps'
 
 // Badges et barre d'étapes des commandes reçues (liste, tableau, panneau)
@@ -32,4 +33,9 @@ export function PrepProgress({ step }) {
       ))}
     </ol>
   )
+}
+
+// Panier DEM Market à plusieurs boutiques : un seul coursier DEM
+export function GroupBadge() {
+  return <span className="badge rq-group-badge"><MotoIcon size={13} />Livraison groupée</span>
 }
