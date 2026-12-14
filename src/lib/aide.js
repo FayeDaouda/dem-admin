@@ -29,6 +29,7 @@ export const PAGES = {
   '/tarifs': "Prix des courses (promo, frais de mise en relation, grille des zones, tarif hors zone), pass coursiers, réglages DEM Pro, heures de pointe, zone de livraison et réglage technique. Chaque bloc s'enregistre séparément.",
   '/marketing': "Acquisition, rétention, comportement des courses et campagnes promo. Les cartes du haut s'ouvrent sur leur détail.",
   '/recompenses': "Rien n'est offert automatiquement : vous attribuez une récompense à une personne, ou vous activez une règle avec ses dates. L'historique montre tout ce qui a été attribué, utilisé ou annulé.",
+  '/market': "DEM Market (dem.sn/market) : espaces publicitaires loués, univers (onglets du Market, Super seul) et boutiques ou produits masqués par l'équipe.",
   '/parrainage': "Parrainages entre clients : qui a parrainé qui. Un parrain avec beaucoup de filleuls est signalé « À vérifier ». Les parrainages DEM Pro sont dans DEM Pro › Parrainage.",
   '/badges': 'Paliers de badges des clients et des coursiers, leurs seuils et les badges clients à valider.',
   '/notifications': "Notifications push envoyées tout de suite ou programmées, historique des envois et alerte affichée dans l'application.",
@@ -298,6 +299,11 @@ export const ONGLETS = {
     grant:   'Attribuer une récompense à une personne (client, coursier, DEM Pro), tout de suite ou à une date choisie.',
     history: 'Toutes les récompenses attribuées, utilisées ou annulées. Une récompense pas encore utilisée peut être annulée.',
     rules:   "Offres automatiques, éteintes par défaut : elles ne s'appliquent que si vous les activez, entre les dates choisies.",
+  },
+  '/market': {
+    pubs: "Espaces pub loués sur le Market : 4 emplacements, chacun avec un nombre de places. Une pub s'affiche seule entre ses dates, sauf en pause.",
+    univers: "Super seul. Les univers sont les onglets du Market : nom, icône, secteurs rattachés et ordre. Une boutique peut être placée à la main dans un univers. « Autres » reste toujours en dernier.",
+    masques: "Retirer une boutique ou un produit du Market, avec un motif. Le Pro n'est pas prévenu et sa boutique /commander reste active. « Réafficher » le remet sur le Market.",
   },
   '/badges': {
     clients:   'Badges des clients selon leurs courses ; un nouveau badge client est validé par le Super Admin.',
