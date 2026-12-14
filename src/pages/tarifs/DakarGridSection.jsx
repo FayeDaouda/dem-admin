@@ -46,7 +46,7 @@ export default function DakarGridSection({ dv, canEdit, connectionFee }) {
     <section aria-labelledby="t-dakar" style={{ ...card, gap: 18 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-          <h2 id="t-dakar" style={h2}>Dakar ville · grille VF3</h2>
+          <h2 id="t-dakar" style={h2}>Tarif Dakar ville</h2>
           <span style={{ fontSize: 12.5, color: C.muted }}>Le prix suit la vraie distance par la route entre les deux zones. Le client paie exactement le prix affiché.</span>
         </div>
         {canEdit && (
