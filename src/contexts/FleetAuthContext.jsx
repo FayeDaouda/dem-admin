@@ -44,9 +44,10 @@ export function FleetAuthProvider({ children }) {
     return { hasPassword: !!user.hasPassword }
   }
 
-  async function setPassword(password, email) {
+  // currentPassword : exigé par le serveur quand un mot de passe existe déjà (page Compte)
+  async function setPassword(password, email, currentPassword) {
     const res = await fleetApi.post('/chefs-de-flotte/me/set-password', {
-      password, ...(email ? { email } : {}),
+      password, ...(email ? { email } : {}), ...(currentPassword ? { currentPassword } : {}),
     })
     const updated = { ...fleetUser, ...res.data.user, hasPassword: true, mustChangePassword: false }
     // L'ancien token pouvait porter mustChangePassword: true (login par mdp par défaut) —

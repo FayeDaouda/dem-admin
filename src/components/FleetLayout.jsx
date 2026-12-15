@@ -1,183 +1,147 @@
-import { useState, useEffect } from 'react'
-import { NavLink, useNavigate, useLocation } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom'
 import { useFleetAuth } from '../contexts/FleetAuthContext'
-import { LayoutDashboard, Truck, TrendingUp, MapPin, Bell, LogOut, Menu, X } from 'lucide-react'
-import logoSrc from '../assets/logo-dem.svg'
 import { useResponsive } from '../lib/useResponsive'
-import FleetNotifications from './FleetNotifications'
+import { useFleetLive } from '../pages/fleet/fleetLive'
+import { C, GRAD, ICONS, Icon, Avatar, Btn, LinkBtn, telHref, waHref } from '../pages/fleet/fleetUi'
 
+// Menu de l'Espace flotte (maquette ordinateur validée le 15/12) : mêmes
+// onglets que l'app (Flotte, Courses, Carte, Alertes, Compte) + Coursiers,
+// Motos et Passes, qui ont chacun leur écran sur ordinateur.
 const NAV = [
-  { to: '/fleet',           icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/fleet/drivers',   icon: Truck,           label: 'Mes coursiers' },
-  { to: '/fleet/map',       icon: MapPin,          label: 'Suivi coursiers' },
-  { to: '/fleet/alerts',    icon: Bell,            label: 'Alertes' },
-  { to: '/fleet/extension', icon: TrendingUp,      label: 'Extension de flotte' },
+  { to: '/fleet',           label: 'Ma flotte', d: ICONS.flotte },
+  { to: '/fleet/drivers',   label: 'Coursiers', d: ICONS.people },
+  { to: '/fleet/motos',     label: 'Motos',     d: ICONS.moto },
+  { to: '/fleet/courses',   label: 'Courses',   d: ICONS.box },
+  { to: '/fleet/map',       label: 'Carte',     d: ICONS.pin },
+  { to: '/fleet/alerts',    label: 'Alertes',   d: ICONS.bell, badge: 'alerts' },
+  { to: '/fleet/passes',    label: 'Passes',    d: ICONS.ticket },
+  { to: '/fleet/account',   label: 'Compte',    d: ICONS.user },
 ]
 
+function Badge({ n }) {
+  if (!n) return null
+  return (
+    <span aria-label={`${n} alerte${n > 1 ? 's' : ''}`} style={{ minWidth: 22, height: 22, padding: '0 6px', boxSizing: 'border-box', borderRadius: 11, background: '#C0262D', color: '#FFFFFF', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      {n > 99 ? '99+' : n}
+    </span>
+  )
+}
+
+function Sidebar({ onLogout }) {
+  const { fleetUser } = useFleetAuth()
+  const { alertsCount, stats } = useFleetLive()
+  return (
+    <nav aria-label="Espace flotte" style={{ width: '100%', boxSizing: 'border-box', padding: '24px 16px', display: 'flex', flexDirection: 'column', gap: 28, minHeight: '100%' }}>
+      <Link to="/fleet" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 8px', textDecoration: 'none', color: C.navy }}>
+        <span style={{ width: 44, height: 44, borderRadius: 14, background: GRAD.blue, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF', fontWeight: 800, fontSize: 14, letterSpacing: '.04em', boxShadow: '0 6px 16px rgba(0,119,182,.25)' }}>DEM</span>
+        <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span style={{ fontWeight: 800, fontSize: 16 }}>Espace flotte</span>
+          <span style={{ fontSize: 12, color: C.muted }}>Chef de flotte</span>
+        </span>
+      </Link>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        {NAV.map(item => (
+          <NavLink key={item.to} to={item.to} end={item.to === '/fleet'} style={({ isActive }) => ({
+            display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, padding: '0 12px', borderRadius: 14,
+            background: isActive ? C.soft : 'transparent', color: isActive ? C.navy : C.text2,
+            fontWeight: isActive ? 700 : 500, fontSize: 14, textDecoration: 'none',
+          })}>
+            {({ isActive }) => (
+              <>
+                <span style={{ width: 32, height: 32, borderRadius: 10, background: isActive ? GRAD.blue : C.chip, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <Icon d={item.d} size={18} color={isActive ? '#FFFFFF' : C.primary} width={isActive ? 2 : 1.8} />
+                </span>
+                <span style={{ flex: 1 }}>{item.label}</span>
+                {item.badge === 'alerts' && <Badge n={alertsCount} />}
+              </>
+            )}
+          </NavLink>
+        ))}
+      </div>
+
+      <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <Link to="/fleet/account" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, background: C.bg, border: `1px solid ${C.line}`, textDecoration: 'none', color: C.navy }}>
+          <Avatar name={fleetUser?.name} size={40} tone="grad" />
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+            <span style={{ fontWeight: 700, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fleetUser?.name?.trim() || fleetUser?.phone}</span>
+            <span style={{ fontSize: 12, color: C.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fleetUser?.companyName || (stats ? `${stats.fleetSize} coursier${stats.fleetSize > 1 ? 's' : ''}` : 'Chef de flotte')}</span>
+          </span>
+        </Link>
+        <button type="button" onClick={onLogout} style={{ display: 'flex', alignItems: 'center', gap: 10, height: 44, padding: '0 14px', borderRadius: 12, border: 'none', background: 'transparent', color: C.muted, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+          <Icon d={ICONS.logout} size={18} /> Se déconnecter
+        </button>
+      </div>
+    </nav>
+  )
+}
+
+/** Bandeau SOS sur toutes les pages (la page Alertes affiche la carte complète). */
+function SosStrip() {
+  const { sos } = useFleetLive()
+  const { pathname } = useLocation()
+  if (!sos.length || pathname.startsWith('/fleet/alerts')) return null
+  const d = sos[0]
+  return (
+    <div role="alert" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14, padding: '14px 18px', borderRadius: 18, background: 'linear-gradient(120deg, #FFF1F1 0%, #FFFFFF 80%)', border: '2px solid #F87171', boxShadow: '0 10px 28px rgba(192,38,45,.14)' }}>
+      <span style={{ width: 44, height: 44, borderRadius: 22, background: GRAD.red, color: '#FFFFFF', fontWeight: 800, fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'fleet-pulse 1.6s ease-out infinite', flexShrink: 0 }}>SOS</span>
+      <span style={{ flex: '1 1 220px', fontSize: 15, fontWeight: 800 }}>
+        {d.name ?? 'Un coursier'} demande de l’aide{sos.length > 1 ? ` (+${sos.length - 1})` : ''}
+      </span>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        {d.phone && <LinkBtn href={telHref(d.phone)} variant="sos">Appeler</LinkBtn>}
+        {d.phone && <LinkBtn href={waHref(d.phone)} variant="danger">WhatsApp</LinkBtn>}
+        <LinkBtn to="/fleet/alerts" variant="danger">Voir l’alerte</LinkBtn>
+      </div>
+    </div>
+  )
+}
+
 export default function FleetLayout({ children }) {
-  const { fleetUser, logout } = useFleetAuth()
+  const { logout } = useFleetAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const { isMobile, isTablet } = useResponsive()
-  const [mobileOpen, setMobileOpen] = useState(false)
+  const narrow = isMobile || isTablet
+  const [open, setOpen] = useState(false)
 
-  useEffect(() => { setMobileOpen(false) }, [location.pathname])
+  useEffect(() => { setOpen(false) }, [location.pathname])
 
   function handleLogout() {
     logout()
     navigate('/fleet/login')
   }
 
-  const collapsed = isTablet
-  const sidebarW = collapsed ? 60 : 220
-
-  const sidebar = (
-    <aside style={{
-      width: sidebarW,
-      background: 'linear-gradient(175deg, #00b4d8 0%, #0077b6 100%)',
-      display: 'flex',
-      flexDirection: 'column',
-      flexShrink: 0,
-      position: 'fixed',
-      top: 0, left: isMobile ? (mobileOpen ? 0 : -260) : 0, bottom: 0,
-      zIndex: 200,
-      boxShadow: '4px 0 20px rgba(0,119,182,0.20)',
-      transition: 'left .25s ease, width .2s ease',
-      overflowX: 'hidden',
-    }}>
-      <div style={{
-        padding: collapsed ? '14px 10px' : '14px 14px 12px',
-        borderBottom: '1px solid rgba(255,255,255,0.18)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: collapsed ? 'center' : 'flex-start',
-        minHeight: 64,
-      }}>
-        {collapsed ? (
-          <img src={logoSrc} alt="DEM" style={{ width: 36, height: 36, objectFit: 'contain', borderRadius: 8 }} />
-        ) : (
-          <img src={logoSrc} alt="DEM" style={{ width: 120, height: 'auto', display: 'block' }} />
-        )}
-      </div>
-
-      <nav style={{ flex: 1, padding: '10px 6px', display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {NAV.map(({ to, icon: Icon, label }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to === '/fleet'}
-            title={collapsed ? label : undefined}
-            style={({ isActive }) => ({
-              display: 'flex',
-              alignItems: 'center',
-              gap: collapsed ? 0 : 10,
-              padding: collapsed ? '10px 0' : '9px 12px',
-              justifyContent: collapsed ? 'center' : 'flex-start',
-              borderRadius: 'var(--radius-sm)',
-              color: '#ffffff',
-              background: isActive ? 'rgba(255,255,255,0.22)' : 'transparent',
-              fontWeight: isActive ? 600 : 400,
-              fontSize: 13,
-              transition: 'all .15s',
-              whiteSpace: 'nowrap',
-            })}
-          >
-            <Icon size={17} />
-            {!collapsed && label}
-          </NavLink>
-        ))}
-      </nav>
-
-      <div style={{
-        padding: collapsed ? '10px 6px' : '10px 10px',
-        borderTop: '1px solid rgba(255,255,255,0.18)',
-      }}>
-        {!collapsed && (
-          <div style={{ marginBottom: 6, paddingLeft: 4 }}>
-            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.65)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {fleetUser?.name?.trim() || fleetUser?.phone}
-            </div>
-            <div style={{ marginTop: 3, display: 'inline-block', fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 10, background: '#f59e0b33', color: '#f59e0b', border: '1px solid #f59e0b55' }}>
-              Chef de flotte
-            </div>
-          </div>
-        )}
-        <button
-          onClick={handleLogout}
-          title={collapsed ? 'Déconnexion' : undefined}
-          style={{
-            display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : 'flex-start', gap: 8,
-            width: '100%', padding: collapsed ? '8px 0' : '7px 12px',
-            borderRadius: 'var(--radius-sm)',
-            border: 'none',
-            background: 'transparent',
-            color: 'rgba(255,255,255,0.75)',
-            fontSize: 13,
-            transition: 'all .15s',
-          }}
-          onMouseEnter={e => e.currentTarget.style.color = '#fff'}
-          onMouseLeave={e => e.currentTarget.style.color = 'rgba(255,255,255,0.75)'}
-        >
-          <LogOut size={15} />
-          {!collapsed && 'Déconnexion'}
-        </button>
-      </div>
-    </aside>
-  )
-
   return (
-    <div style={{ display: 'flex', minHeight: '100vh' }}>
-      {isMobile && mobileOpen && (
-        <div
-          onClick={() => setMobileOpen(false)}
-          style={{
-            position: 'fixed', inset: 0, background: 'rgba(0,40,80,0.4)',
-            backdropFilter: 'blur(3px)', zIndex: 199,
-          }}
-        />
+    <div className="fleet-root" style={{ display: 'flex', alignItems: 'stretch' }}>
+      {narrow && open && (
+        <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(3,4,94,.25)', zIndex: 299 }} />
       )}
-
-      {sidebar}
-
-      <main style={{
-        marginLeft: isMobile ? 0 : sidebarW,
-        flex: 1,
-        height: '100vh',
-        overflow: 'hidden',
-        background: 'transparent',
-        display: 'flex',
-        flexDirection: 'column',
+      <aside style={narrow ? {
+        position: 'fixed', top: 0, bottom: 0, left: open ? 0 : -280, width: 264, zIndex: 300, overflowY: 'auto',
+        background: '#FFFFFF', borderRight: `1px solid ${C.line}`, transition: 'left .25s ease', boxShadow: open ? '0 0 40px rgba(3,4,94,.18)' : 'none',
+      } : {
+        width: 248, flexShrink: 0, position: 'sticky', top: 0, height: '100vh', overflowY: 'auto',
+        background: '#FFFFFF', borderRight: `1px solid ${C.line}`,
       }}>
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          padding: '10px 16px',
-          background: 'rgba(255,255,255,0.55)',
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
-          borderBottom: '1px solid rgba(255,255,255,0.7)',
-          position: 'sticky', top: 0, zIndex: 100,
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            {isMobile && (
-              <button
-                onClick={() => setMobileOpen(v => !v)}
-                style={{ background: 'none', border: 'none', padding: 4, color: '#0077b6', display: 'flex' }}
-              >
-                {mobileOpen ? <X size={22} /> : <Menu size={22} />}
-              </button>
-            )}
-            {(isMobile || isTablet) && <img src={logoSrc} alt="DEM" style={{ height: 32, width: 'auto' }} />}
-          </div>
-          <FleetNotifications />
-        </div>
+        <Sidebar onLogout={handleLogout} />
+      </aside>
 
-        <div style={{ padding: isMobile ? '16px 14px' : isTablet ? '20px 20px' : '28px 32px', flex: 1, minHeight: 0, overflowY: 'auto' }}>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        {narrow && (
+          <div style={{ position: 'sticky', top: 0, zIndex: 100, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', background: '#FFFFFF', borderBottom: `1px solid ${C.line}` }}>
+            <Btn variant="ghost" h={44} aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'} onClick={() => setOpen(v => !v)} style={{ padding: 0, width: 44 }}>
+              <Icon d={open ? ICONS.close : ICONS.menu} size={20} />
+            </Btn>
+            <span style={{ fontWeight: 800, fontSize: 16 }}>Espace flotte</span>
+          </div>
+        )}
+        <main style={{ flex: 1, minWidth: 0, boxSizing: 'border-box', padding: isMobile ? '20px 16px 40px' : narrow ? '24px 24px 48px' : '32px 40px 48px', display: 'flex', flexDirection: 'column', gap: 24 }}>
+          <SosStrip />
           {children}
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   )
 }
