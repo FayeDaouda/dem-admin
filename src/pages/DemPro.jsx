@@ -786,6 +786,11 @@ export default function DemPro() {
                               {a.name && <span>{a.name}</span>}
                               {a.proSector && <span style={{ fontWeight: 600, color: sectorColor }}>{SECTOR_LABELS[a.proSector] ?? a.proSector}</span>}
                               {a.proWeeklyVolume && <span>{VOLUME_LABELS[a.proWeeklyVolume] ?? a.proWeeklyVolume}</span>}
+                              {a.proShopOnline === false && (
+                                <span style={{ fontWeight: 600, color: a.proShopOfflineBy === 'DEM' ? 'var(--danger)' : '#64748b' }} title="Lien de commande et DEM Market : boutique non visible">
+                                  Boutique hors ligne{a.proShopOfflineBy === 'DEM' ? ' (DEM)' : ''}
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>

@@ -34,6 +34,7 @@ export function memberRoleOf(user) {
 // Zones réservées : OWNER = responsable seul, MANAGER = responsable et gérants
 export const ACCESS = {
   dashboard: 'MANAGER',       // /dem-pro/me/insights, finances, ventes
+  shopVisibility: 'MANAGER',  // boutique en ligne / hors ligne (PATCH /dem-pro/me/shop, managerOrOwner)
   wallet: 'MANAGER',          // consultation du wallet
   clients: 'MANAGER',
   withdraw: 'OWNER',          // retraits
