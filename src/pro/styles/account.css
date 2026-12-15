@@ -284,6 +284,9 @@
 .pro .pl-period-btn:focus-visible { outline: 2px solid var(--p-cyan-2); outline-offset: 2px; }
 .pro .pl-period-save { display: inline-block; padding: 2px 7px; border-radius: 999px; background: var(--p-success-bg); color: var(--p-success); font: 700 11px/1.4 var(--p-body); }
 .pro .pl-period-btn.is-on .pl-period-save { background: rgba(255,255,255,.18); color: #fff; }
+.pro .pl-was { color: var(--p-muted, #6b7280); font-size: 13px; font-weight: 600; margin-right: 6px; }
+.pro .pl-promo { margin: -4px 0 10px; padding: 6px 10px; border-radius: 10px; background: #fff3e6; color: #9a3412; font: 600 12px/1.4 var(--p-body); }
+.pro .pl-promo strong { font-weight: 800; }
 
 /* Factures d'abonnement */
 .pro .ac-invoices { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

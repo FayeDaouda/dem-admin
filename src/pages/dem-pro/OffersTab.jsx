@@ -5,6 +5,7 @@ import { glass } from '../../lib/glassStyles'
 import { formatF, formatCount, OPERATOR_LABELS } from '../../lib/format'
 import TiersActiveToggle from './TiersActiveToggle'
 import DemProTiersSection from '../DemProTiersSection'
+import PromosSection from './PromosSection'
 import { planLabel, PLAN_COLORS, PURCHASE_STATUS } from './labels'
 import InfoTip from '../../components/InfoTip'
 
@@ -197,6 +198,9 @@ export default function OffersTab({ isSuper, onSystemChange }) {
           )}
         </Card>
       </div>
+
+      {/* ── Promotions sur le prix des offres ── */}
+      <PromosSection isSuper={isSuper} />
 
       {/* ── Réglages (prix, limites) ── */}
       <DemProTiersSection onSaved={load} />
