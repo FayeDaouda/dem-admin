@@ -246,6 +246,8 @@ export const ACTION_ROLES = {
   driverSuspendUnlimited: ['ASSISTANCE_EXECUTIVE'],
   // supprimer, désarchiver, décider d'un changement de numéro : Super seul ;
   driverManage: [],
+  // Activer / désactiver le code de parrainage d'un coursier (Super + AE, comme le serveur)
+  driverReferralCode: ['ASSISTANCE_EXECUTIVE'],
   // statistiques de paiement (/payment-stats) : Super + Finance.
   driverPaymentStats: ['FINANCE'],
   // Signaler un coursier depuis sa fiche : POST /admin/report-user (Super,
