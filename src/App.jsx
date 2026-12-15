@@ -176,7 +176,9 @@ function AppRoutes() {
       <Route path="/dem-pro"          element={<ProtectedRoute><DemPro /></ProtectedRoute>} />
       <Route path="/chefs-de-flotte" element={<ProtectedRoute><ChefsDeFlotte /></ProtectedRoute>} />
       <Route path="/chefs-de-flotte/:id" element={<ProtectedRoute><ChefDetailPage /></ProtectedRoute>} />
-      <Route path="/fleet/*" element={<ProtectedRoute><FleetSection /></ProtectedRoute>} />
+      {/* Espace chef de flotte : sa propre connexion (/fleet/login) et ses propres
+          gardes (FleetSection). La garde admin renvoyait le chef vers /login. */}
+      <Route path="/fleet/*" element={<FleetSection />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
