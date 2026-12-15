@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, createContext, useContext } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   BarChart, Bar, LineChart, Line, AreaChart, Area,
@@ -8,7 +8,7 @@ import {
   Package, Bike, AlertTriangle, TrendingUp, Users, CreditCard, Activity, Wifi,
   ArrowUpRight, ArrowDownRight, Minus, Briefcase, Ticket, CheckCircle, XCircle,
   UserPlus, Repeat, Star, ShieldAlert, ClipboardCheck, Wallet, Clock, ChevronDown,
-  ChevronRight, Map as MapIcon, ShoppingBag, RefreshCw,
+  ChevronRight, Map as MapIcon, ShoppingBag, RefreshCw, Eye, EyeOff,
 } from 'lucide-react'
 import { connectSocket } from '../lib/socket'
 import api from '../lib/api'
@@ -82,15 +82,29 @@ function MiniSparkline({ data, dataKey, color }) {
   )
 }
 
+// Œil à droite de chaque bloc (Super seulement) : masque le contenu, garde le titre
+const HideCtx = createContext({ hidden: new Set(), canHide: false, toggle: () => {} })
+
 function Section({ title, hint, children, right }) {
+  const { hidden, canHide, toggle } = useContext(HideCtx)
+  const off = canHide && hidden.has(title)
   return (
     <section style={{ marginBottom: 22 }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>{title}<InfoTip k={title} size={12} /></h2>
-        {hint && <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{hint}</span>}
-        {right && <div style={{ marginLeft: 'auto' }}>{right}</div>}
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: off ? 0 : 10 }}>
+        <h2 style={{ fontSize: 15, fontWeight: 700, margin: 0, color: off ? 'var(--text-muted)' : undefined }}>{title}{!off && <InfoTip k={title} size={12} />}</h2>
+        {hint && !off && <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{hint}</span>}
+        {((right && !off) || canHide) && (
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8, alignSelf: 'center' }}>
+            {!off && right}
+            {canHide && (
+              <button onClick={() => toggle(title)} title={off ? 'Afficher ce bloc' : 'Masquer ce bloc'} style={eyeButton}>
+                {off ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            )}
+          </div>
+        )}
       </div>
-      {children}
+      {!off && children}
     </section>
   )
 }
@@ -537,6 +551,19 @@ function MainDashboard() {
   const [showLive, setShowLive] = useState(null) // null = déplié s'il y a des courses en cours
   const [trendDays, setTrendDays] = useState(7)
   const [series30, setSeries30] = useState(null)
+  // Blocs masqués par le Super (œil à droite du titre), gardés dans ce navigateur
+  const hideKey = `dashboard.hidden.${user?.id ?? 'super'}`
+  const [hidden, setHidden] = useState(() => {
+    try { return new Set(JSON.parse(localStorage.getItem(hideKey) || '[]')) } catch { return new Set() }
+  })
+  const toggleHidden = (id) => {
+    const next = new Set(hidden)
+    if (next.has(id)) next.delete(id); else next.add(id)
+    setHidden(next)
+    try { localStorage.setItem(hideKey, JSON.stringify([...next])) } catch { /* stockage indisponible */ }
+  }
+  const hideCtx = { hidden, canHide: isSuper, toggle: toggleHidden }
+
   const [showTech, setShowTech] = useState(() => {
     try { return localStorage.getItem('dashboard.showTech') === 'true' } catch { return false }
   })
@@ -825,6 +852,7 @@ function MainDashboard() {
   const chartCols = isMobile ? '1fr' : !can.revenue ? '1fr' : isTablet ? '1fr 1fr' : '1.3fr 1fr 1fr'
 
   return (
+    <HideCtx.Provider value={hideCtx}>
     <div>
       {/* ── En-tête ── */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: isMobile ? 14 : 20 }}>
@@ -1114,6 +1142,7 @@ function MainDashboard() {
       {openModal === 'lowClients'     && <LowRatingModal {...modalProps} role="CLIENT" title="Clients insatisfaits (note moyenne donnée < 3/5)" />}
       {openModal === 'incidents'      && <IncidentsModal icon={ShieldAlert} color="#ef4444" onClose={close} />}
     </div>
+    </HideCtx.Provider>
   )
 }
 
@@ -1125,6 +1154,7 @@ const tableStyle = { width: '100%', borderCollapse: 'collapse' }
 const thStyle    = { textAlign: 'left', padding: '6px 8px', color: 'var(--text-muted)', fontSize: 11, fontWeight: 600, borderBottom: '1px solid var(--border)' }
 const tdStyle    = { padding: '8px', verticalAlign: 'middle', fontSize: 13 }
 const modalOverlay = { position: 'fixed', inset: 0, background: 'rgba(0,40,80,0.45)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 300 }
+const eyeButton = { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28, borderRadius: 14, border: '1px solid var(--border)', background: 'rgba(255,255,255,.7)', color: 'var(--text-muted)', cursor: 'pointer' }
 const iconButton = { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: 16, border: '1px solid rgba(0,119,182,.25)', background: 'rgba(255,255,255,.6)', color: 'var(--text-muted)', cursor: 'pointer' }
 const linkButton = { display: 'flex', alignItems: 'center', gap: 6, padding: '5px 12px', borderRadius: 20, border: '1px solid rgba(0,119,182,.25)', background: 'rgba(255,255,255,.6)', color: 'var(--primary)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }
 const tabButton = (active) => ({
