@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import {
   Plus, Search, Copy, Check, Pencil, Trash2, ImagePlus, Lock, Package, LayoutGrid, List, MoreHorizontal,
-  Star, StarOff, QrCode, Download, Eye, MapPin, Clock, Megaphone, ImageOff, X,
+  Star, StarOff, QrCode, Download, Eye, MapPin, Clock, Megaphone, ImageOff, X, EyeOff, Ban,
 } from 'lucide-react'
 import proApi, { errMsg } from '../lib/proApi'
 import { useProAuth } from '../proAuthContext'
@@ -28,6 +28,53 @@ const LIMITS = { description: 280, area: 60, announcement: 100, pauseMessage: 12
 // Vitrine (bannière, message, produits à la une) : réglée par
 // /dem-pro/me/storefront, réservée aux offres Business et Premium.
 const MAX_FEATURED_DEFAULT = 2
+
+// DEM Market : retiré par l'équipe DEM (motif, message, date de retour).
+// « Produit interdit » : plus vendu nulle part, même par le lien.
+const hiddenOnMarket = p => !!p?.marketHiddenAt
+const forbidden = p => hiddenOnMarket(p) && p.marketHiddenReason === 'FORBIDDEN'
+function MarketBadge({ p }) {
+  if (!hiddenOnMarket(p)) return null
+  return forbidden(p)
+    ? <span className="sp-mk-badge is-ban"><Ban size={11} aria-hidden /> Interdit à la vente</span>
+    : <span className="sp-mk-badge"><EyeOff size={11} aria-hidden /> Retiré du Market{p.marketHiddenUntil ? ` jusqu’au ${shortDate(new Date(p.marketHiddenUntil))}` : ''}</span>
+}
+
+// Bandeau en tête du catalogue : boutique ou produits retirés du Market
+function MarketNotice() {
+  const [s, setS] = useState(null)
+  useEffect(() => {
+    let alive = true
+    proApi.get('/dem-pro/market-status').then(r => { if (alive) setS(r.data) }, () => {})
+    return () => { alive = false }
+  }, [])
+  if (!s || (!s.shop && !s.products?.length)) return null
+  const line = x => [x.reasonLabel ? x.reasonLabel.charAt(0).toUpperCase() + x.reasonLabel.slice(1) : null, x.until ? `retour le ${shortDate(new Date(x.until))}` : null].filter(Boolean).join(' · ')
+  return (
+    <div className="sp-mk-notice" role="status">
+      <span className="ic"><EyeOff size={18} aria-hidden /></span>
+      <div className="tx">
+        {s.shop ? (
+          <>
+            <strong>Votre boutique n’est plus visible sur le DEM Market</strong>
+            <span>{line(s.shop)}. Votre lien de commande reste actif.</span>
+            {s.shop.message && <span className="msg">« {s.shop.message} »</span>}
+          </>
+        ) : (
+          <strong>{s.products.length > 1 ? `${s.products.length} produits retirés du DEM Market par l’équipe DEM` : '1 produit retiré du DEM Market par l’équipe DEM'}</strong>
+        )}
+        {s.products?.length > 0 && (
+          <ul>
+            {s.products.slice(0, 5).map(p => (
+              <li key={p.id}><b>{p.name}</b> — {line(p)}{p.soldElsewhere ? '' : ' · plus vendu'}{p.message ? ` · « ${p.message} »` : ''}</li>
+            ))}
+            {s.products.length > 5 && <li>et {s.products.length - 5} autres (repérés dans la liste)</li>}
+          </ul>
+        )}
+      </div>
+    </div>
+  )
+}
 
 const fetchProducts = () => proApi.get('/dem-pro/products').then(r => r.data ?? [])
 // GET /dem-pro/me/shop : 404 tant que le serveur n'a pas la personnalisation
@@ -163,6 +210,7 @@ function ProductsTab({ products, featuredIds, canFeature, onAdd, onEdit, onToggl
 
   return (
     <>
+      <MarketNotice />
       <ShareCard />
 
       {products === 'error' ? (
@@ -215,6 +263,7 @@ function ProductsTab({ products, featuredIds, canFeature, onAdd, onEdit, onToggl
                         {p.category && <span className="sp-cat">{p.category}</span>}
                       </div>
                       <div className="muted sp-stock">{stockLabel(p)}</div>
+                      <MarketBadge p={p} />
                     </div>
                   </button>
                   {featuredIds.includes(p.id) && <span className={`sp-badge ${promo ? 'is-below' : ''}`}><Star size={11} aria-hidden /> À la une</span>}
@@ -243,6 +292,7 @@ function ProductsTab({ products, featuredIds, canFeature, onAdd, onEdit, onToggl
                       <td>
                         <div className="sp-row-name">{p.name}</div>
                         {featuredIds.includes(p.id) && <div className="sp-row-feat"><Star size={11} aria-hidden /> À la une</div>}
+                        <MarketBadge p={p} />
                       </td>
                       <td className="c-cat">{p.category ? <span className="sp-cat">{p.category}</span> : <span className="muted">—</span>}</td>
                       <td className="num-col num">{p.defaultPrice == null ? '—' : promoActive(p)
