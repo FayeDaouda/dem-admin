@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { Plus, X, Pencil, Pause, Play, Trash2, Copy } from 'lucide-react'
+import { Plus, X, Pencil, Pause, Play, Trash2, Copy, CalendarClock, CircleStop, EyeOff } from 'lucide-react'
 import api from '../lib/api'
 import { glass, glassInput, pageWrap, pageScroll } from '../lib/glassStyles'
 import { useResponsive } from '../lib/useResponsive'
@@ -7,6 +7,9 @@ import { useResponsive } from '../lib/useResponsive'
 // Admin › DEM Market › Publicités (étape 5 du Market, maquette validée 13/12).
 // L'équipe vend l'emplacement, puis crée l'annonce ; elle s'affiche seule sur
 // dem.sn/market entre ses dates. Vues et clics comptés par le serveur.
+// Rien n'est affiché d'office (15/12) : un emplacement sans annonce en ligne
+// est masqué sur le Market. « En ce moment sur DEM Market » montre ce que
+// voient les clients, avec retrait immédiat, date de fin et annonce suivante.
 
 const DAY = 86_400_000
 
@@ -42,6 +45,8 @@ const fcfa = n => `${Number(n ?? 0).toLocaleString('fr-FR')} F`
 const num = n => Number(n ?? 0).toLocaleString('fr-FR')
 const dm = d => new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' })
 const isoDay = d => new Date(d).toISOString().slice(0, 10)
+const addDays = (day, n) => isoDay(new Date(`${day}T00:00:00.000Z`).getTime() + n * DAY)
+const DURATIONS = [[7, '1 semaine'], [14, '2 semaines'], [30, '1 mois'], [90, '3 mois']]
 const hostOf = url => { try { return new URL(url).host.replace(/^www\./, '') } catch { return url } }
 
 const lab = { fontSize: 10, color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '.5px', textTransform: 'uppercase' }
@@ -97,6 +102,7 @@ export default function MarketAds({ header }) {
   const [form, setForm] = useState(null) // null = panneau fermé
   const [rowError, setRowError] = useState(null) // { id, message }
   const [confirmDelete, setConfirmDelete] = useState(null)
+  const [confirmEnd, setConfirmEnd] = useState(null) // retrait immédiat
 
   const load = useCallback(async () => {
     try {
@@ -148,6 +154,11 @@ export default function MarketAds({ header }) {
       setRowError({ id: ad.id, message: e?.response?.data?.message ?? 'Action impossible.' })
     }
   }
+  // Retirer maintenant : fin = tout de suite (vues et clics gardés)
+  async function endNow(ad) {
+    await patch(ad, { endsAt: new Date().toISOString() })
+    setConfirmEnd(null)
+  }
   async function remove(ad) {
     setRowError(null)
     try {
@@ -181,21 +192,57 @@ export default function MarketAds({ header }) {
             </div>
 
             <div style={{ ...glass, padding: '14px 16px', marginBottom: 16 }}>
-              <div style={{ ...lab, marginBottom: 10 }}>Emplacements aujourd’hui</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+                <div style={lab}>En ce moment sur DEM Market</div>
+                <div style={hint}>Seules les publicités en ligne s’affichent. Un emplacement vide est masqué sur le Market.</div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
                 {slots.map(s => {
                   const c = capacity[s.key]
-                  const t = capacityText(c)
+                  const live = ads.filter(a => a.slot === s.key && a.status === 'LIVE').sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))
+                  const next = ads.filter(a => a.slot === s.key && a.status === 'SCHEDULED').sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))[0]
                   return (
-                    <div key={s.key} style={{ padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,.7)' }}>
-                      <div style={{ fontSize: 13, fontWeight: 700 }}>{SLOT_INFO[s.key].label}</div>
-                      <div style={{ ...hint, margin: '2px 0 8px' }}>{SLOT_INFO[s.key].where} · {s.max} place{s.max > 1 ? 's' : ''}</div>
-                      <div style={{ display: 'flex', gap: 4 }}>
-                        {Array.from({ length: s.max }, (_, i) => (
-                          <i key={i} style={{ flex: 1, height: 6, borderRadius: 9, background: i < c.used ? '#00b4d8' : '#d5e6ef' }} />
-                        ))}
+                    <div key={s.key} style={{ padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,.7)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <div style={{ fontSize: 13, fontWeight: 700, flex: 1 }}>{SLOT_INFO[s.key].label}</div>
+                          <span style={{ fontSize: 11, fontWeight: 700, color: live.length ? '#15803d' : '#64748b' }}>{live.length}/{s.max}</span>
+                        </div>
+                        <div style={hint}>{SLOT_INFO[s.key].where}</div>
                       </div>
-                      <div style={{ fontSize: 11.5, fontWeight: 700, color: t.color, marginTop: 6 }}>{t.text}</div>
+                      {live.length === 0 ? (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 10px', borderRadius: 8, border: '1px dashed #cbd5e1', color: '#64748b', fontSize: 12 }}>
+                          <EyeOff size={13} /> Vide : masqué sur le Market
+                        </div>
+                      ) : live.map(ad => (
+                        <div key={ad.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 8px', borderRadius: 8, background: 'rgba(0,180,216,.07)' }}>
+                          <Thumb src={ad.imageUrl} w={40} h={28} r={5} />
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={ad.title}>{ad.title}</div>
+                            <div style={{ ...hint, whiteSpace: 'nowrap' }}>Retirée le {dm(ad.endsAt)}</div>
+                          </div>
+                          {confirmEnd === ad.id ? (
+                            <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center', fontSize: 11.5 }}>
+                              Retirer ?
+                              <button type="button" onClick={() => endNow(ad)} style={{ ...btn, padding: '3px 8px', fontSize: 11.5, background: 'var(--danger)', color: '#fff' }}>Oui</button>
+                              <button type="button" onClick={() => setConfirmEnd(null)} style={{ ...btn, padding: '3px 8px', fontSize: 11.5, background: 'rgba(255,255,255,.8)', color: 'var(--text-muted)' }}>Non</button>
+                            </span>
+                          ) : (
+                            <span style={{ display: 'inline-flex', gap: 3 }}>
+                              <IconBtn title="Modifier (contenu, date de fin…)" onClick={() => openForm(formFromAd(ad))}><Pencil size={12} /></IconBtn>
+                              <IconBtn title="Programmer la suivante, à la fin de celle-ci" onClick={() => openForm({ ...emptyForm(), slot: s.key, link: s.key === 'GRID' ? 'product' : 'shop', start: isoDay(ad.endsAt) })}><CalendarClock size={12} /></IconBtn>
+                              <IconBtn title="Retirer maintenant du Market" onClick={() => setConfirmEnd(ad.id)}><CircleStop size={12} /></IconBtn>
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                      {next && <div style={hint}>Ensuite : <b>{next.title}</b> à partir du {dm(next.startsAt)}</div>}
+                      {c?.free > 0 && (
+                        <button type="button" onClick={() => openForm({ ...emptyForm(), slot: s.key, link: s.key === 'GRID' ? 'product' : 'shop', start: isoDay(Date.now()) })}
+                          style={{ ...btn, padding: '6px 10px', fontSize: 12, background: 'transparent', color: '#0077b6', border: '1px solid rgba(0,119,182,.25)', justifyContent: 'center' }}>
+                          <Plus size={13} /> Ajouter
+                        </button>
+                      )}
                     </div>
                   )
                 })}
@@ -249,7 +296,7 @@ export default function MarketAds({ header }) {
                         <td style={{ ...td, whiteSpace: 'nowrap' }}>
                           {confirmDelete === ad.id ? (
                             <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', fontSize: 12 }}>
-                              Supprimer ?
+                              {ad.status === 'LIVE' ? 'Supprimer (disparaît du Market) ?' : 'Supprimer ?'}
                               <button type="button" onClick={() => remove(ad)} style={{ ...btn, padding: '4px 10px', fontSize: 12, background: 'var(--danger)', color: '#fff' }}>Oui</button>
                               <button type="button" onClick={() => setConfirmDelete(null)} style={{ ...btn, padding: '4px 10px', fontSize: 12, background: 'rgba(255,255,255,.7)', color: 'var(--text-muted)' }}>Non</button>
                             </span>
@@ -262,7 +309,8 @@ export default function MarketAds({ header }) {
                               )}
                               {ad.status === 'LIVE' && <IconBtn title="Mettre en pause" onClick={() => patch(ad, { paused: true })}><Pause size={13} /></IconBtn>}
                               {ad.status === 'PAUSED' && <IconBtn title="Remettre en ligne" onClick={() => patch(ad, { paused: false })}><Play size={13} /></IconBtn>}
-                              {(ad.status === 'SCHEDULED' || ad.status === 'PAUSED') && <IconBtn title="Supprimer" onClick={() => setConfirmDelete(ad.id)}><Trash2 size={13} /></IconBtn>}
+                              {ad.status === 'LIVE' && <IconBtn title="Retirer maintenant du Market (vues et clics gardés)" onClick={() => endNow(ad)}><CircleStop size={13} /></IconBtn>}
+                              <IconBtn title="Supprimer définitivement" onClick={() => setConfirmDelete(ad.id)}><Trash2 size={13} /></IconBtn>
                             </span>
                           )}
                         </td>
@@ -490,8 +538,18 @@ function AdForm({ initial, slots, capacity, shops, universes, maxDays, isMobile,
           <Field label="Du"><input type="date" style={input} value={f.start} onChange={e => set({ start: e.target.value })} /></Field>
           <Field label="Au"><input type="date" style={input} value={f.end} min={f.start || undefined} onChange={e => set({ end: e.target.value })} /></Field>
         </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+          {DURATIONS.filter(([n]) => n <= maxDays).map(([n, name]) => {
+            const from = f.start || isoDay(Date.now())
+            const on = f.end === addDays(from, n - 1) && f.start === from
+            return (
+              <button key={n} type="button" onClick={() => set({ start: from, end: addDays(from, n - 1) })}
+                style={{ padding: '4px 10px', borderRadius: 99, fontSize: 11.5, fontWeight: 700, cursor: 'pointer', border: `1px solid ${on ? '#0077b6' : 'rgba(0,119,182,.25)'}`, background: on ? '#0077b6' : 'transparent', color: on ? '#fff' : '#0077b6' }}>{name}</button>
+            )
+          })}
+        </div>
         <div style={{ ...hint, marginTop: 6, color: days > maxDays ? 'var(--danger)' : hint.color }}>
-          {days > 0 ? `${days} jour${days > 1 ? 's' : ''} · ` : ''}{maxDays} jours au plus.
+          {days > 0 ? `${days} jour${days > 1 ? 's' : ''} · retirée automatiquement du Market le ${dm(`${addDays(f.end, 1)}T00:00:00.000Z`)} · ` : ''}{maxDays} jours au plus.
         </div>
       </div>
 
