@@ -767,10 +767,22 @@ function ShopEditor({ shop, vitrine, onSaved, products }) {
               <span>Afficher le bouton WhatsApp sur ma boutique</span>
             </label>
             <div className="sp-socials">
-              <label className="field"><span>Instagram</span><input className="input" value={draft.instagram ?? ''} onChange={e => set('instagram', e.target.value)} placeholder="@maboutique" /></label>
-              <label className="field"><span>TikTok</span><input className="input" value={draft.tiktok ?? ''} onChange={e => set('tiktok', e.target.value)} placeholder="@maboutique" /></label>
-              <label className="field"><span>Facebook</span><input className="input" value={draft.facebook ?? ''} onChange={e => set('facebook', e.target.value)} placeholder="Nom de la page" /></label>
+              {[['instagram', 'Instagram', '@maboutique'], ['tiktok', 'TikTok', '@maboutique'], ['facebook', 'Facebook', 'Nom de la page']].map(([k, name, ph]) => {
+                const masked = (shop?.socialHidden ?? []).includes(k)
+                return (
+                  <label key={k} className="field"><span>{name}{masked && <span className="sp-masked"><EyeOff size={12} aria-hidden /> Masqué par DEM</span>}</span>
+                    <input className="input" value={draft[k] ?? ''} onChange={e => set(k, e.target.value)} placeholder={ph} />
+                  </label>
+                )
+              })}
             </div>
+            {(shop?.socialHidden ?? []).length > 0 && (
+              <p className="sp-masked-note">
+                <Lock size={13} aria-hidden /> L'équipe DEM a masqué {shop.socialHidden.length > 1 ? 'ces réseaux' : 'ce réseau'} sur votre boutique
+                {shop.socialHiddenReason ? <> : <strong>{shop.socialHiddenReason}</strong></> : null}. Il n'est pas affiché à vos clients, même si vous le modifiez.{' '}
+                <a href={whatsappUrl('Bonjour, un réseau social de ma boutique DEM Pro a été masqué. Pouvez-vous m\'aider ?')} target="_blank" rel="noopener noreferrer">Contacter le support</a>
+              </p>
+            )}
           </Section>
 
           {/* 8. Affichage */}

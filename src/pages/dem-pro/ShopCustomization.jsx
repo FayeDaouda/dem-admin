@@ -370,10 +370,21 @@ export function ShopSettingsPanel({ accountId, settings, editable, onChanged }) 
           </div>
           {[['instagram', 'Instagram', '@maboutique'], ['tiktok', 'TikTok', '@maboutique'], ['facebook', 'Facebook', 'Nom de la page']].map(([k, name, ph]) => (
             <div key={k}>
-              <div style={label}>{name}</div>
-              <input value={draft[k] ?? ''} disabled={disabled} placeholder={ph} onChange={e => set(k, e.target.value)} style={{ ...glassInput, ...(disabled && disabledStyle) }} />
+              <div style={{ ...label, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span>{name}</span>
+                {(settings.socialHidden ?? []).includes(k) && <span style={maskedChip}><EyeOff size={11} /> Masqué sur sa boutique</span>}
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <input value={draft[k] ?? ''} disabled={disabled} placeholder={ph} onChange={e => set(k, e.target.value)} style={{ ...glassInput, ...(disabled && disabledStyle), flex: 1 }} />
+                {editable && (settings[k] || (settings.socialHidden ?? []).includes(k)) && (
+                  <SocialMaskButton accountId={accountId} network={k} name={name} hidden={(settings.socialHidden ?? []).includes(k)} onChanged={onChanged} />
+                )}
+              </div>
             </div>
           ))}
+          {(settings.socialHidden ?? []).length > 0 && settings.socialHiddenReason && (
+            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Motif montré au commerçant : {settings.socialHiddenReason}</div>
+          )}
         </div>
       </div>
 
@@ -393,6 +404,73 @@ export function ShopSettingsPanel({ accountId, settings, editable, onChanged }) 
         </div>
       )}
     </div>
+  )
+}
+
+// Masquer / ré-afficher un réseau sur la boutique publique (PATCH
+// /admin/dem-pro/:id/shop/social) : motif obligatoire pour masquer
+const SOCIAL_REASONS = [
+  'Compte qui n\'appartient pas à la boutique',
+  'Contenu non conforme',
+  'Redirige les clients hors de DEM',
+  'Lien invalide ou inactif',
+]
+
+function SocialMaskButton({ accountId, network, name, hidden, onChanged }) {
+  const [asking, setAsking] = useState(false)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const reasonOk = reason.trim().length >= 3
+
+  async function send(hide) {
+    setBusy(true); setError('')
+    try {
+      await api.patch(`/admin/dem-pro/${accountId}/shop/social`, hide ? { network, hidden: true, reason: reason.trim() } : { network, hidden: false })
+      setAsking(false)
+      onChanged(hide ? `${name} masqué sur sa boutique : le commerçant est prévenu.` : `${name} de nouveau affiché sur sa boutique.`)
+    } catch (e) {
+      setError(errMsg(e))
+    } finally { setBusy(false) }
+  }
+
+  return (
+    <>
+      {hidden
+        ? <button type="button" onClick={() => send(false)} disabled={busy} style={btnOutlineSm} title={`Afficher à nouveau ${name} sur sa boutique`}><Globe size={13} /> {busy ? '…' : 'Ré-afficher'}</button>
+        : <button type="button" onClick={() => { setReason(''); setError(''); setAsking(true) }} disabled={busy} style={{ ...btnOutlineSm, color: 'var(--danger)', borderColor: 'rgba(239,68,68,.35)' }} title={`Ne plus afficher ${name} sur sa boutique`}><EyeOff size={13} /> Masquer</button>}
+      {error && !asking && <span role="alert" style={{ ...errorStyle, marginTop: 0, alignSelf: 'center' }}>{error}</span>}
+      {asking && (
+        <div style={overlay} onClick={() => !busy && setAsking(false)}>
+          <div style={box} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Masquer ${name}`}>
+            <div style={{ display: 'flex', alignItems: 'center', marginBottom: 6 }}>
+              <div style={{ fontSize: 16, fontWeight: 700 }}>Masquer {name} sur sa boutique</div>
+              <button onClick={() => setAsking(false)} disabled={busy} style={{ ...btnIcon, marginLeft: 'auto' }} aria-label="Fermer"><X size={16} /></button>
+            </div>
+            <div style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.55, marginBottom: 14 }}>
+              Le lien {name} n'est plus affiché à ses clients, même s'il change l'identifiant. Il reste enregistré sur son compte.
+              Le commerçant reçoit une notification avec ce motif ; seule l'équipe peut le ré-afficher.
+            </div>
+            <div style={label}>Motif (montré au commerçant)</div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+              {SOCIAL_REASONS.map(r => (
+                <button key={r} type="button" onClick={() => setReason(r)} style={{ ...segBtn, ...(reason === r && segOn), fontSize: 11.5, padding: '4px 10px' }}>{r}</button>
+              ))}
+            </div>
+            <textarea rows={3} value={reason} maxLength={REASON_MAX} onChange={e => setReason(e.target.value)}
+              placeholder="Choisissez un motif ou écrivez-le" style={{ ...glassInput, resize: 'vertical' }} autoFocus />
+            <div style={{ ...hintStyle, textAlign: 'right' }}>{reason.length}/{REASON_MAX}</div>
+            {error && <div style={errorStyle}>{error}</div>}
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
+              <button onClick={() => setAsking(false)} disabled={busy} style={btnOutlineSm}>Annuler</button>
+              <button onClick={() => send(true)} disabled={busy || !reasonOk} style={{ ...btnDangerSm, ...((!reasonOk || busy) && disabledStyle) }}>
+                {busy ? 'Envoi…' : `Masquer ${name}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   )
 }
 
@@ -605,6 +683,7 @@ const swatch       = { width: 26, height: 26, borderRadius: '50%', border: '2px 
 const segBtn       = { padding: '5px 14px', borderRadius: 20, fontSize: 12, fontWeight: 600, cursor: 'pointer', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-muted)' }
 const segOn        = { border: '1px solid var(--primary)', background: 'var(--primary)', color: '#fff' }
 const saveBar      = { position: 'sticky', bottom: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 10, background: '#fff', border: '1px solid rgba(0,119,182,0.25)', boxShadow: '0 -4px 16px rgba(0,40,80,.08)' }
+const maskedChip   = { display: 'inline-flex', alignItems: 'center', gap: 3, padding: '1px 7px', borderRadius: 10, fontSize: 10.5, fontWeight: 600, color: 'var(--danger)', background: 'rgba(239,68,68,.10)' }
 const onlineRow    = { display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 10, marginBottom: 12, flexWrap: 'wrap' }
 const row          = { display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 8, background: 'var(--surface2)' }
 const disabledStyle = { opacity: 0.6, cursor: 'not-allowed' }
