@@ -104,8 +104,8 @@ export default function PassesCoursiersSection({ canEdit, canGift, canDem }) {
         onSave={(list, ok) => run(() => api.put('/admin/passes/plans', { plans: list }), ok)} />
 
       <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-        <ReferralCard key={`${data.referral?.minCourses}-${data.referral?.days}`} settings={data.referral} canEdit={canEdit} busy={busy}
-          onSave={(body, ok) => run(() => api.put('/admin/passes/referral', body), ok)} />
+        <ReferralCard key={RULES.map(r => data.referral?.[r.k]).join('-')} settings={data.referral} canEdit={canEdit} canDecide={canEdit || canDem}
+          busy={busy} run={run} onSave={(body, ok) => run(() => api.put('/admin/passes/referral', body), ok)} />
         <DemCard dem={data.dem} canDem={canDem} busy={busy}
           onSet={(chef, enabled, reason) => run(() => api.patch(`/admin/chefs-de-flotte/${chef.id}/dem-fleet`, { enabled, reason }),
             enabled ? `${chef.name} est maintenant une flotte DEM.` : `${chef.name} n’est plus une flotte DEM.`)}
@@ -274,12 +274,19 @@ function PlanEditor({ plan, plans, dayPlan, busy, onCancel, onSave }) {
   )
 }
 
-// ── Parrainage obligatoire ───────────────────────────────────────────────────
-function ReferralCard({ settings, canEdit, busy, onSave }) {
-  const [min, setMin] = useState(String(settings?.minCourses ?? 1))
-  const [days, setDays] = useState(String(settings?.days ?? 30))
-  const dirty = Number(min) !== settings?.minCourses || Number(days) !== settings?.days
-  const small = { ...inp, width: 60, padding: '6px 8px', textAlign: 'center' }
+// ── Parrainage des indépendants (dossier MAJ Décembre VF, partie 04) ─────────
+// Seul un coursier interne DEM parraine, avec un code que DEM lui accorde.
+const RULES = [
+  { k: 'minSeniorityDays', label: 'Ancienneté minimum', unit: 'jours', dec: false },
+  { k: 'weeklyCourses',    label: 'Courses par semaine', unit: 'courses', dec: false },
+  { k: 'weeks',            label: 'Semaines d’affilée', unit: 'semaines', dec: false },
+  { k: 'minRating',        label: 'Note minimum', unit: '/ 5', dec: true },
+]
+function ReferralCard({ settings, canEdit, canDecide, busy, onSave, run }) {
+  const [vals, setVals] = useState(() => Object.fromEntries(RULES.map(r => [r.k, String(settings?.[r.k] ?? '')])))
+  const num = (r, v) => (r.dec ? Number.parseFloat(String(v).replace(',', '.')) : Number.parseInt(v || '0', 10))
+  const dirty = RULES.some(r => num(r, vals[r.k]) !== settings?.[r.k])
+  const small = { ...inp, width: 72, padding: '6px 8px', textAlign: 'center' }
 
   return (
     <div style={{ ...card, flex: '1 1 460px', display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -288,25 +295,84 @@ function ReferralCard({ settings, canEdit, busy, onSave }) {
           onClick={() => onSave({ required: !settings?.required }, settings?.required ? 'Parrainage facultatif.' : 'Parrainage obligatoire activé.')} />
         <div style={{ fontSize: 18, fontWeight: 900 }}>Parrainage obligatoire</div>
       </div>
-      <p style={{ margin: 0, fontSize: 14, color: C.text, lineHeight: 1.5 }}>Pour s’inscrire comme coursier externe, il faut le code d’un livreur actif.</p>
-      <div style={{ ...lbl, marginTop: 4 }}>Un parrain est actif si</div>
+      <p style={{ margin: 0, fontSize: 14, color: C.text, lineHeight: 1.5 }}>
+        Un coursier indépendant s’inscrit avec le code d’un coursier interne DEM. Le coursier interne demande son code depuis l’app ; DEM l’accorde au vu des critères.
+      </p>
+      <div style={{ ...lbl, marginTop: 4 }}>Critères pour accorder un code</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
-        <div>✓ son compte est validé et non suspendu</div>
-        <div>✓ son code de parrainage n’est pas désactivé</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          ✓ il a livré au moins <input style={small} inputMode="numeric" value={min} disabled={!canEdit} onChange={e => setMin(e.target.value.replace(/[^\d]/g, ''))} aria-label="Courses minimum" />
-          course{Number(min) > 1 ? 's' : ''} ces <input style={small} inputMode="numeric" value={days} disabled={!canEdit} onChange={e => setDays(e.target.value.replace(/[^\d]/g, ''))} aria-label="Nombre de jours" /> derniers jours
-        </div>
+        {RULES.map(r => (
+          <div key={r.k} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ flex: 1 }}>{r.label}</span>
+            <input style={small} inputMode={r.dec ? 'decimal' : 'numeric'} value={vals[r.k]} disabled={!canEdit} aria-label={r.label}
+              onChange={e => setVals(v => ({ ...v, [r.k]: e.target.value.replace(r.dec ? /[^\d.,]/g : /[^\d]/g, '') }))} />
+            <span style={{ width: 70, color: C.muted, fontSize: 13 }}>{r.unit}</span>
+          </div>
+        ))}
+        <div>✓ aucune sanction en cours</div>
+        <div>✓ versements à jour</div>
       </div>
       {canEdit && dirty && (
         <button type="button" style={{ ...btn, alignSelf: 'flex-end' }} disabled={busy}
-          onClick={() => onSave({ minCourses: Number.parseInt(min || '0', 10), days: Number.parseInt(days || '0', 10) }, 'Règle du parrain enregistrée.')}>
+          onClick={() => onSave(Object.fromEntries(RULES.map(r => [r.k, num(r, vals[r.k])])), 'Critères du parrainage enregistrés.')}>
           Enregistrer
         </button>
       )}
       <div style={{ borderRadius: 12, background: '#F6F9FB', padding: '12px 14px', fontSize: 13, color: C.text, lineHeight: 1.5 }}>
-        Sans code : les coursiers ajoutés par un chef de flotte (le chef est le parrain) et les coursiers DEM.
+        Sans code : les coursiers d’un chef de flotte, ajoutés et validés par DEM. Un chef de flotte ne parraine pas.
       </div>
+      <ReferralRequests count={settings?.requests ?? 0} canDecide={canDecide} busy={busy} run={run} />
+    </div>
+  )
+}
+
+function ReferralRequests({ count, canDecide, busy, run }) {
+  const [rows, setRows] = useState(null)
+  const [refusing, setRefusing] = useState(null)
+  const [why, setWhy] = useState('')
+  const load = useCallback(() => {
+    api.get('/admin/passes/referral-requests').then(r => setRows(r.data?.requests ?? r.data ?? [])).catch(() => setRows([]))
+  }, [])
+  useEffect(() => { if (count > 0) load() }, [count, load])
+
+  if (!count) return <div style={{ fontSize: 13, color: C.muted }}>Aucune demande de code en attente.</div>
+  async function decide(d, approve) {
+    const ok = await run(() => api.patch(`/admin/drivers/${d.id}/referral-request`, { approve, note: approve ? undefined : why }),
+      approve ? `Code accordé à ${d.firstName}.` : `Demande de ${d.firstName} refusée.`)
+    if (ok) { setRefusing(null); setWhy(''); load() }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4 }}>
+      <div style={lbl}>Demandes de code · {count}</div>
+      {(rows ?? []).map(d => (
+        <div key={d.id} style={{ border: `1px solid ${C.line}`, borderRadius: 14, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+            <strong style={{ fontSize: 15 }}>{d.name}</strong>
+            <span style={{ fontSize: 12, color: C.muted }}>{d.fleetName ? `Flotte ${d.fleetName}` : 'Coursier DEM'}</span>
+            <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: d.allOk ? '#027A48' : '#B54708' }}>{d.allOk ? 'Tous les critères' : 'Critères incomplets'}</span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '4px 12px', fontSize: 13 }}>
+            {d.criteria.map(c => (
+              <div key={c.key} style={{ display: 'contents' }}>
+                <span style={{ color: C.text }}>{c.ok ? '✓' : '✗'} {c.label} <span style={{ color: C.muted }}>(objectif {c.target})</span></span>
+                <span style={{ fontWeight: 700, color: c.ok ? '#027A48' : '#B42318', textAlign: 'right' }}>{c.value}</span>
+              </div>
+            ))}
+          </div>
+          {canDecide && (refusing === d.id ? (
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input style={inp} value={why} onChange={e => setWhy(e.target.value)} placeholder="Motif (vu par le coursier)" maxLength={200} />
+              <button type="button" style={btnGhost} onClick={() => { setRefusing(null); setWhy('') }}>Annuler</button>
+              <button type="button" style={btn} disabled={busy || !why.trim()} onClick={() => decide(d, false)}>Refuser</button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button type="button" style={btnGhost} disabled={busy} onClick={() => setRefusing(d.id)}>Refuser</button>
+              <button type="button" style={btn} disabled={busy} onClick={() => decide(d, true)}>Accorder le code</button>
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   )
 }
