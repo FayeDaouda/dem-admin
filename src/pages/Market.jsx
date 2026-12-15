@@ -1,6 +1,6 @@
 import { ExternalLink, Megaphone, LayoutGrid, EyeOff, Users } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
-import { canSee } from '../lib/droits'
+import { canSee, isSuperRole } from '../lib/droits'
 import { useUrlTab } from '../lib/useUrlTab'
 import PageHeader from '../components/PageHeader'
 import TabBar from '../components/TabBar'
@@ -9,6 +9,8 @@ import MarketUniverses from './MarketUniverses'
 import MarketHidden from './MarketHidden'
 import MarketGroup, { MotoIcon } from './MarketGroup'
 import MarketVisitors from './MarketVisitors'
+import { MaintenanceBanner, MaintenanceButton, MaintenanceDialog } from './MarketMaintenance'
+import { useMarketMaintenance } from '../lib/useMarketMaintenance'
 
 // Admin › DEM Market (dem.sn/market) : Publicités (Commercial, Marketing),
 // Univers (Super seul), Masqués (Commercial, Service client), Panier groupé
@@ -27,6 +29,8 @@ export default function Market() {
   const tabs = TABS.filter(t => canSee(user?.adminRole, t.roles))
   const [tab, setTab] = useUrlTab(tabs)
   const current = tabs.find(t => t.key === tab)
+  // Mode maintenance du Market : Super seul (bouton, bandeau, fenêtre)
+  const maintenance = useMarketMaintenance(isSuperRole(user?.adminRole))
 
   const header = actions => (
     <>
@@ -37,10 +41,16 @@ export default function Market() {
           <a href={MARKET_URL} target="_blank" rel="noopener noreferrer" style={{ padding: '9px 16px', borderRadius: 'var(--radius-sm)', fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,.7)', color: '#0077b6', border: '1px solid rgba(0,119,182,.15)', textDecoration: 'none' }}>
             <ExternalLink size={14} /> Voir le Market
           </a>
+          <MaintenanceButton settings={maintenance.settings} onOpen={() => maintenance.setOpen(true)} />
           {actions}
         </>}
       />
+      <MaintenanceBanner settings={maintenance.settings} onOpen={() => maintenance.setOpen(true)} />
       <TabBar tabs={tabs} active={tab} onChange={setTab} />
+      {maintenance.open && maintenance.settings && (
+        <MaintenanceDialog settings={maintenance.settings} onClose={() => maintenance.setOpen(false)}
+          onSaved={s => { maintenance.setSettings(s); maintenance.setOpen(false) }} />
+      )}
     </>
   )
 
