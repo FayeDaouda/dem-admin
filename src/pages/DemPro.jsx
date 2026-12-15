@@ -832,6 +832,7 @@ export default function DemPro() {
           onClose={() => { setDetailId(null); setDetailTab(null) }}
           canEdit={isSuper || rights.edit}
           canManageApi={isSuper}
+          canFixPrice={isSuper}
           asks={rights.asks}
           canPlan={rights.plan}
           refreshKey={ficheVersion}

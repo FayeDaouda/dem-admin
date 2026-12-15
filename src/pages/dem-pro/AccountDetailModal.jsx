@@ -16,6 +16,7 @@ import { cancelReasonLabel } from '../../lib/cancelReasons'
 import InfoTip from '../../components/InfoTip'
 import UserCashoutButton from '../../components/UserCashoutButton'
 import ProFileTab from './ProFileTab'
+import FixedPriceTab from './FixedPriceTab'
 
 // ── Fiche commerçant DEM Pro (admin) ──────────────────────────────────────────
 // Données : GET /admin/dem-pro/:id (admin.dem-pro-accounts.service.js) — mêmes
@@ -40,6 +41,7 @@ const TABS = [
   { key: 'overview', label: "Vue d'ensemble" },
   { key: 'crm',      label: 'Suivi commercial' }, // Commercial / CRM Pro (C5)
   { key: 'orders',   label: 'Commandes' },
+  { key: 'fixedPrice', label: 'Prix des courses' },
   { key: 'subscription', label: 'Abonnement' },
   { key: 'wallet',       label: 'Wallet' },
   { key: 'shop',         label: 'Boutique' },
@@ -56,7 +58,8 @@ const fmtDate = (d, withTime = false) => d
   : '—'
 
 // canManageApi : clés API et suspension de l'accès API (SUPER uniquement)
-export default function AccountDetailModal({ accountId, onClose, canEdit = false, canManageApi = false, actions = null, bonus = null, asks = false, canPlan = false, refreshKey = 0, initialTab = 'overview' }) {
+// canFixPrice : régler le prix fixe des courses (SUPER uniquement)
+export default function AccountDetailModal({ accountId, onClose, canEdit = false, canManageApi = false, canFixPrice = false, actions = null, bonus = null, asks = false, canPlan = false, refreshKey = 0, initialTab = 'overview' }) {
   const [tab, setTab]       = useState(initialTab)
   const [period, setPeriod] = useState('month')
   const [version, setVersion] = useState(0) // relit la fiche après une modification du catalogue
@@ -101,7 +104,7 @@ export default function AccountDetailModal({ accountId, onClose, canEdit = false
           {actions && <div style={{ marginTop: 14 }}>{actions}</div>}
           {/* Essai gratuit et bonus (Commercial / CRM Pro) */}
           {bonus && <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)' }}>{bonus}</div>}
-          <div style={{ display: 'flex', gap: 4, marginTop: 16 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 16 }}>
             {TABS.map(t => (
               <button key={t.key} onClick={() => setTab(t.key)} style={{
                 padding: '9px 16px', border: 'none', background: 'none', cursor: 'pointer', fontSize: 13,
@@ -125,6 +128,8 @@ export default function AccountDetailModal({ accountId, onClose, canEdit = false
             <ProFileTab accountId={accountId} asks={asks} canPlan={canPlan} />
           ) : tab === 'orders' ? (
             <OrdersTab accountId={accountId} />
+          ) : tab === 'fixedPrice' ? (
+            <FixedPriceTab accountId={accountId} canEdit={canFixPrice} />
           ) : tab === 'subscription' ? (
             <SubscriptionTab accountId={accountId} />
           ) : tab === 'wallet' ? (
