@@ -12,6 +12,7 @@ import { canSee, roleHas, asksSuper, ACTION_ROLES, isSuperRole } from '../lib/dr
 import DriverRequestModal from './drivers/DriverRequestModal'
 import { ConnectionHistory, DriverNotes } from './drivers/DriverFollowup'
 import DriverShifts from './drivers/DriverShifts'
+import DriverPassSection from './drivers/DriverPassSection'
 import WhatsAppButton from '../components/WhatsAppButton'
 import { useAutoRefresh } from '../lib/useAutoRefresh'
 import { useUrlQuery } from '../lib/useUrlQuery'
@@ -415,6 +416,12 @@ const statusText = (d, deleted) => deleted ? 'Supprimé'
   : 'Suspendu'
 const STATUS_COLORS = { Supprimé: '#475569', 'En attente': '#b45309', Refusé: '#dc2626', Actif: '#15803d', 'Actif, non vérifié': '#b45309', Suspendu: '#dc2626' }
 const FLEET_LABELS = { fleet: 'En flotte', independent: 'Indépendants' }
+const TYPE_LABELS = { dem: 'Coursiers DEM', external: 'Coursiers externes' }
+// Coursier DEM : désigné, ou dans une flotte DEM — ne paie pas de passe
+const isDem = d => !!(d.isDemCourier || d.managedBy?.isDemFleet)
+function DemChip() {
+  return <span title="Coursier DEM : pas de passe à payer" style={{ fontSize: 10, fontWeight: 800, padding: '1px 7px', borderRadius: 8, background: 'linear-gradient(135deg,#E0F7FB,#CFF4FA)', color: '#065A70', border: '1px solid #9BE3F0' }}>DEM</span>
+}
 
 // Un seul statut par coursier (avant : colonnes Statut et Vérifié séparées).
 function DriverStatus({ driver, deleted }) {
@@ -636,6 +643,10 @@ function DriverFiche({ driver: d, deleted, rights, isServiceClient, notice, erro
               ) : <span style={{ fontSize: 13 }}>Indépendant</span>}
             </FicheSection>
 
+            {rights.passView && !deleted && (
+              <DriverPassSection driver={d} Section={FicheSection} canGift={rights.passGift} canDem={rights.demCourier} onAction={onAction} />
+            )}
+
             <FicheSection title="Pièces">
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 <DocThumb url={d.licenseFront}  label="Permis recto" />
@@ -786,6 +797,9 @@ export default function Drivers() {
     paymentStats: canSee(role, ACTION_ROLES.driverPaymentStats),
     report:       canSee(role, ACTION_ROLES.reportDriver),
     referralCode: canSee(role, ACTION_ROLES.driverReferralCode),
+    passView:     canSee(role, ACTION_ROLES.passesView),
+    passGift:     canSee(role, ACTION_ROLES.passGift),
+    demCourier:   canSee(role, ACTION_ROLES.demCourier),
     export:       canSee(role, ACTION_ROLES.listExport),
   }
 
@@ -794,6 +808,7 @@ export default function Drivers() {
   const [params, setParams] = useSearchParams()
   const status           = VIEWS.some(v => v.key === params.get('statut')) ? params.get('statut') : ''
   const fleetFilter      = params.get('flotte') ?? ''
+  const typeFilter       = ['dem', 'external'].includes(params.get('type')) ? params.get('type') : ''
   const chefFilter       = params.get('chef') ?? ''
   const badgeFilter      = params.get('badge') ?? ''
   const sortCourses      = ['desc', 'asc'].includes(params.get('tri')) ? params.get('tri') : null
@@ -862,6 +877,7 @@ export default function Drivers() {
     if (!silent) setLoading(true)
     const base = {}
     if (fleetFilter)     base.fleet  = fleetFilter
+    if (typeFilter)      base.type   = typeFilter
     if (chefFilter)      base.chefId = chefFilter
     if (badgeFilter)     base.badge  = badgeFilter
     if (debouncedSearch) base.search = debouncedSearch
@@ -882,7 +898,7 @@ export default function Drivers() {
     } finally {
       if (!silent && requestId === lastRequest.current) setLoading(false)
     }
-  }, [page, status, fleetFilter, chefFilter, badgeFilter, sortCourses, debouncedSearch])
+  }, [page, status, fleetFilter, typeFilter, chefFilter, badgeFilter, sortCourses, debouncedSearch])
 
   const fetchPhoneRequests = useCallback(() => {
     api.get('/admin/drivers', { params: { status: 'phone-change', limit: 50 } })
@@ -952,12 +968,13 @@ export default function Drivers() {
   const label = selected ? (selected.name?.trim() || selected.phone) : ''
   const deletedView = status === 'deleted'
   const totalPages = Math.max(1, Math.ceil(total / LIMIT))
-  const hasFilters = !!(fleetFilter || chefFilter || badgeFilter)
+  const hasFilters = !!(fleetFilter || typeFilter || chefFilter || badgeFilter)
 
   // Export : tous les coursiers de la vue (pas seulement la page affichée)
   async function exportSpec() {
     const params = {}
     if (fleetFilter)     params.fleet  = fleetFilter
+    if (typeFilter)      params.type   = typeFilter
     if (chefFilter)      params.chefId = chefFilter
     if (badgeFilter)     params.badge  = badgeFilter
     if (debouncedSearch) params.search = debouncedSearch
@@ -975,6 +992,7 @@ export default function Drivers() {
       filters: [
         status && `Vue : ${view.label}`,
         FLEET_LABELS[fleetFilter],
+        TYPE_LABELS[typeFilter],
         chef && `Chef de flotte : ${chef.companyName || chef.name || chef.phone}`,
         badgeFilter && `Badge : ${badgeName ?? badgeFilter}`,
         debouncedSearch && `Recherche : « ${debouncedSearch} »`,
@@ -1050,6 +1068,11 @@ export default function Drivers() {
           <option value="fleet">En flotte</option>
           <option value="independent">Indépendants</option>
         </select>
+        <select value={typeFilter} onChange={e => setParam({ type: e.target.value })} style={{ ...glassInput, width: 200 }}>
+          <option value="">DEM et externes</option>
+          <option value="dem">Coursiers DEM</option>
+          <option value="external">Externes (passe)</option>
+        </select>
         {chefs.length > 0 && (
           <select value={chefFilter} onChange={e => setParam({ chef: e.target.value })} style={{ ...glassInput, width: 200 }}>
             <option value="">Chef de flotte : tous</option>
@@ -1067,7 +1090,7 @@ export default function Drivers() {
           {CONNECTION_PERIOD_TABS.map(([key, l]) => <option key={key} value={key}>Connexion : {l}</option>)}
         </select>
         {hasFilters && (
-          <button onClick={() => setParam({ flotte: '', chef: '', badge: '' })} style={{ ...btnSmall, border: 'none', background: 'none', color: 'var(--primary)', fontWeight: 600 }}>
+          <button onClick={() => setParam({ flotte: '', type: '', chef: '', badge: '' })} style={{ ...btnSmall, border: 'none', background: 'none', color: 'var(--primary)', fontWeight: 600 }}>
             Effacer les filtres
           </button>
         )}
@@ -1113,6 +1136,7 @@ export default function Drivers() {
                           <span style={{ fontSize: 11, color: d.managedById ? '#7c3aed' : 'var(--text-muted)' }}>
                             {d.managedById ? `Flotte ${fleetName(d) ?? ''}` : 'Indépendant'}
                           </span>
+                          {isDem(d) && <DemChip />}
                         </div>
                       </div>
                     </div>

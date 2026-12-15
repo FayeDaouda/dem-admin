@@ -248,6 +248,13 @@ export const ACTION_ROLES = {
   driverManage: [],
   // Activer / désactiver le code de parrainage d'un coursier (Super + AE, comme le serveur)
   driverReferralCode: ['ASSISTANCE_EXECUTIVE'],
+  // Passes des coursiers externes (admin.passes.js) : lecture Super + Finance
+  // + AE (GET /admin/passes, /drivers/:id/pass) ; jours offerts Super +
+  // Finance ; coursiers et flottes DEM Super + AE ; prix, passe obligatoire et
+  // parrainage : Super seul (passSettings).
+  passesView: ['FINANCE', 'ASSISTANCE_EXECUTIVE'],
+  passGift: ['FINANCE'],
+  demCourier: ['ASSISTANCE_EXECUTIVE'],
   // statistiques de paiement (/payment-stats) : Super + Finance.
   driverPaymentStats: ['FINANCE'],
   // Signaler un coursier depuis sa fiche : POST /admin/report-user (Super,
