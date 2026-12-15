@@ -517,7 +517,7 @@ function DriverWalletBox({ driverId }) {
 
 // ── Fiche coursier : informations à gauche, contact et actions à droite ─────
 function DriverFiche({ driver: d, deleted, rights, isServiceClient, notice, error, onClose, onAction }) {
-  const [open, setOpen] = useState(null) // 'activate' | 'reactivate' | 'report'
+  const [open, setOpen] = useState(null) // 'activate' | 'reactivate' | 'report' | 'referral'
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [localError, setLocalError] = useState('')
@@ -535,6 +535,11 @@ function DriverFiche({ driver: d, deleted, rights, isServiceClient, notice, erro
     reactivate: { title: `Réactiver ${label} ?`, confirm: 'Réactiver', go: () => api.patch(`/admin/drivers/${d.id}/activate`), ok: `${label} est réactivé.` },
     report:     { title: 'Signaler ce coursier', placeholder: 'Motif du signalement', required: true, danger: true, confirm: 'Envoyer le signalement',
       go: v => api.post('/admin/report-user', { userId: d.id, userRole: 'DRIVER', reason: v }), ok: 'Signalement envoyé (incident ouvert).' },
+    referral:   d.referralCodeDisabled
+      ? { title: `Réactiver le code de parrainage de ${label} ? Il pourra de nouveau être utilisé à l’inscription.`, confirm: 'Réactiver le code',
+          go: () => api.patch(`/admin/drivers/${d.id}/referral-code`, { enabled: true }), ok: 'Code de parrainage réactivé.' }
+      : { title: `Désactiver le code de parrainage de ${label} ? Plus personne ne pourra l’utiliser ; les parrainages déjà faits sont gardés.`, confirm: 'Désactiver le code', danger: true,
+          go: () => api.patch(`/admin/drivers/${d.id}/referral-code`, { enabled: false }), ok: 'Code de parrainage désactivé.' },
   }
   const current = open ? inline[open] : null
 
@@ -548,6 +553,21 @@ function DriverFiche({ driver: d, deleted, rights, isServiceClient, notice, erro
   }
 
   const btn = (color, border) => ({ ...btnOutline, color, borderColor: border })
+
+  const confirmBox = current && (
+    <div style={{ background: 'var(--surface2)', borderRadius: 10, padding: '12px 14px', marginTop: 6, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ fontSize: 13, fontWeight: 600 }}>{current.title}</div>
+      {current.placeholder && (
+        <input autoFocus value={text} onChange={e => { setText(e.target.value); setLocalError('') }} placeholder={current.placeholder} style={inputStyle} />
+      )}
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        <button onClick={() => toggle(open)} disabled={busy} style={btnOutline}>Retour</button>
+        <button onClick={confirmCurrent} disabled={busy} style={{ ...btnPrimary, background: current.danger ? '#dc2626' : '#16a34a' }}>
+          {busy ? 'En cours…' : current.confirm}
+        </button>
+      </div>
+    </div>
+  )
 
   return (
     <div style={overlay} onClick={onClose}>
@@ -583,6 +603,21 @@ function DriverFiche({ driver: d, deleted, rights, isServiceClient, notice, erro
               <Row label="Email" value={d.email ?? '—'} />
               <Row label="Inscrit le" value={fmtDate(d.createdAt)} />
               <Row label="Vérifié" value={d.isVerified ? '✓ Oui' : 'Non'} />
+              {d.referralCode && <Row label="Code de parrainage" value={
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                  <strong style={{ fontFamily: 'monospace', letterSpacing: .5, textDecoration: d.referralCodeDisabled ? 'line-through' : 'none', color: d.referralCodeDisabled ? 'var(--text-muted)' : undefined }}>{d.referralCode}</strong>
+                  <span style={{ fontSize: 11, padding: '1px 8px', borderRadius: 8, fontWeight: 700, background: d.referralCodeDisabled ? 'rgba(239,68,68,.10)' : 'rgba(34,197,94,.12)', color: d.referralCodeDisabled ? '#dc2626' : '#15803d' }}>
+                    {d.referralCodeDisabled ? 'Désactivé' : 'Actif'}
+                  </span>
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{d._count?.referralsSent ?? 0} filleul{(d._count?.referralsSent ?? 0) > 1 ? 's' : ''}</span>
+                  {rights.referralCode && !deleted && (
+                    <button onClick={() => toggle('referral')} style={{ ...btnOutline, padding: '3px 10px', fontSize: 12, ...(d.referralCodeDisabled ? {} : { color: '#dc2626', borderColor: 'rgba(239,68,68,.35)' }) }}>
+                      {d.referralCodeDisabled ? 'Réactiver' : 'Désactiver'}
+                    </button>
+                  )}
+                </span>
+              } />}
+              {open === 'referral' && confirmBox}
               <Row label="Courses livrées" value={<>{d.deliveredCourses ?? 0}{d.avgRating > 0 && <span style={{ color: '#f59e0b', marginLeft: 8 }}>★ {d.avgRating}</span>}</>} />
               {deleted && <Row label="Supprimé le" value={<>{fmtDate(d.deletedAt)}{d.deletedBySelf ? ' · par le coursier' : ''}</>} />}
               {d.suspensionReason && !d.isActive && <Row label="Motif" value={d.suspensionReason} />}
@@ -665,20 +700,7 @@ function DriverFiche({ driver: d, deleted, rights, isServiceClient, notice, erro
                 </div>
               )}
 
-              {current && (
-                <div style={{ background: 'var(--surface2)', borderRadius: 10, padding: '12px 14px', marginTop: 6, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600 }}>{current.title}</div>
-                  {current.placeholder && (
-                    <input autoFocus value={text} onChange={e => { setText(e.target.value); setLocalError('') }} placeholder={current.placeholder} style={inputStyle} />
-                  )}
-                  <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                    <button onClick={() => toggle(open)} disabled={busy} style={btnOutline}>Retour</button>
-                    <button onClick={confirmCurrent} disabled={busy} style={{ ...btnPrimary, background: current.danger ? '#dc2626' : '#16a34a' }}>
-                      {busy ? 'En cours…' : current.confirm}
-                    </button>
-                  </div>
-                </div>
-              )}
+              {current && open !== 'referral' && confirmBox}
               {localError && <div style={errorStyle}>{localError}</div>}
             </FicheSection>
           </div>
@@ -763,6 +785,7 @@ export default function Drivers() {
     manage:       canSee(role, ACTION_ROLES.driverManage),
     paymentStats: canSee(role, ACTION_ROLES.driverPaymentStats),
     report:       canSee(role, ACTION_ROLES.reportDriver),
+    referralCode: canSee(role, ACTION_ROLES.driverReferralCode),
     export:       canSee(role, ACTION_ROLES.listExport),
   }
 
