@@ -133,7 +133,7 @@ export default function AccountDetailModal({ accountId, onClose, canEdit = false
           ) : tab === 'subscription' ? (
             <SubscriptionTab accountId={accountId} />
           ) : tab === 'wallet' ? (
-            <WalletTab accountId={accountId} />
+            <WalletTab accountId={accountId} canInstantPayout={canFixPrice} />
           ) : tab === 'shop' ? (
             <ShopTab accountId={accountId} canEdit={canEdit} onCatalogueChange={() => setVersion(v => v + 1)} />
           ) : tab === 'team' ? (
@@ -485,9 +485,11 @@ function SubscriptionTab({ accountId }) {
 // ── Wallet ────────────────────────────────────────────────────────────────────
 // GET /admin/dem-pro/:id/wallet — soldes (avec contrôle de cohérence contre le
 // journal), ventes en paiement intégré, retraits, journal paginé.
-function WalletTab({ accountId }) {
+function WalletTab({ accountId, canInstantPayout = false }) {
   const [page, setPage] = useState(1)
   const [reload, setReload] = useState(0)
+  const [instantBusy, setInstantBusy] = useState(false)
+  const [instantMsg, setInstantMsg] = useState(null)
   const [result, setResult] = useState(null) // { key, data?, error? }
   const requestKey = `${accountId}|${page}|${reload}`
 
@@ -505,6 +507,22 @@ function WalletTab({ accountId }) {
   if (!result.data) return null
 
   const { balances: b, sales, cashouts: c, subscriptionsPaid, transactions: tx } = result.data
+
+  // Ventes retirables dès le paiement (PUT /admin/dem-pro/:id/instant-payout,
+  // dem_pro.instant-payout.js) : SUPER seulement
+  const toggleInstant = async () => {
+    const next = !b.instantPayout
+    if (next && !window.confirm('Rendre les ventes de ce commerçant retirables dès le paiement ?\n\nSi un client est remboursé après un retrait, DEM paie la part déjà retirée.')) return
+    setInstantBusy(true); setInstantMsg(null)
+    try {
+      const r = await api.put(`/admin/dem-pro/${accountId}/instant-payout`, { enabled: next })
+      const n = (r.data.released?.linkSales ?? 0) + (r.data.released?.inAppSales ?? 0)
+      setInstantMsg({ ok: true, text: `${r.data.message}${n > 0 ? ` ${n} vente${n > 1 ? 's' : ''} en attente rendue${n > 1 ? 's' : ''} retirable${n > 1 ? 's' : ''}.` : ''}` })
+      setReload(k => k + 1)
+    } catch (e) {
+      setInstantMsg({ ok: false, text: e.response?.data?.message ?? 'Erreur, réessayez.' })
+    } finally { setInstantBusy(false) }
+  }
   const totalPages = Math.max(1, Math.ceil(tx.total / tx.pageSize))
 
   return (
@@ -520,6 +538,23 @@ function WalletTab({ accountId }) {
           <Stat label="Solde retirable" value={formatF(b.withdrawable)} color="var(--primary)" sub={b.gap === 0 ? 'cohérent avec le journal ✓' : `journal : ${formatF(b.expectedWithdrawable)}`} />
           <Stat label="Solde total" value={formatF(b.balance)} />
           <Stat label="Paiement intégré" value={b.inAppPaymentEnabled ? 'Activé' : 'Désactivé'} color={b.inAppPaymentEnabled ? '#0ea5e9' : 'var(--text-muted)'} sub="produits payés via DEM puis reversés au commerçant" />
+        </div>
+        <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '10px 14px', borderRadius: 12, background: b.instantPayout ? '#00B4D812' : 'var(--bg-subtle, #F5F8FA)' }}>
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <div style={{ fontWeight: 700, fontSize: 14 }}>Ventes retirables {b.instantPayout ? 'dès le paiement' : 'après livraison'}</div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              {b.instantPayout
+                ? 'Le commerçant peut retirer une vente dès que le client a payé. Remboursement après retrait : à la charge de DEM.'
+                : 'Une vente payée en ligne devient retirable quand le client est livré.'}
+            </div>
+            {instantMsg && <div style={{ fontSize: 12, marginTop: 4, color: instantMsg.ok ? 'var(--success)' : 'var(--danger)' }}>{instantMsg.text}</div>}
+          </div>
+          {canInstantPayout && (
+            <button type="button" disabled={instantBusy} onClick={toggleInstant}
+              style={{ padding: '10px 16px', borderRadius: 12, border: b.instantPayout ? '1px solid #CBD8E3' : 'none', background: b.instantPayout ? '#fff' : 'linear-gradient(135deg,#22D3EE,#00B4D8 55%,#0EA5C6)', color: '#101828', font: '700 13px Montserrat, sans-serif', cursor: 'pointer', opacity: instantBusy ? 0.6 : 1 }}>
+              {b.instantPayout ? 'Revenir à « après livraison »' : 'Rendre retirable dès le paiement'}
+            </button>
+          )}
         </div>
         {b.withdrawable > 0 && (
           <div style={{ marginTop: 12 }}>
