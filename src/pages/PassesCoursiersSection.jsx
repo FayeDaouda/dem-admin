@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import api from '../lib/api'
+import { ChefPlansCard, ChefPurchasesCard } from './passes/ChefPassesBlocks'
 
 // Passes des coursiers externes (maquette v2 « C · Admin — passes, parrainage,
 // jours offerts », validée le 15/12). Remplace les anciens réglages « montant
@@ -102,6 +103,9 @@ export default function PassesCoursiersSection({ canEdit, canGift, canDem }) {
 
       <PlansBlock plans={plans} dayPlan={dayPlan} canEdit={canEdit} busy={busy}
         onSave={(list, ok) => run(() => api.put('/admin/passes/plans', { plans: list }), ok)} />
+
+      <ChefPlansCard canEdit={canEdit} />
+      <ChefPurchasesCard />
 
       <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <ReferralCard key={RULES.map(r => data.referral?.[r.k]).join('-')} settings={data.referral} canEdit={canEdit} canDecide={canEdit || canDem}
@@ -219,7 +223,6 @@ function PlanEditor({ plan, plans, dayPlan, busy, onCancel, onSave }) {
   const [days, setDays] = useState(String(plan.days))
   const [price, setPrice] = useState(plan.price ? String(plan.price) : '')
   const [order, setOrder] = useState(plan.order ?? 1)
-  const [featured, setFeatured] = useState(!!plan.featured)
   const [error, setError] = useState('')
 
   const nDays = plan.code === 'DAY' ? 1 : Number.parseInt(days, 10)
@@ -234,7 +237,7 @@ function PlanEditor({ plan, plans, dayPlan, busy, onCancel, onSave }) {
     if (!(nPrice > 0)) { setError('Indiquez un prix.'); return }
     setError('')
     onSave({
-      code: plan.code, label: label.trim(), price: nPrice, order: Number(order), featured,
+      code: plan.code, label: label.trim(), price: nPrice, order: Number(order),
       ...(plan.code !== 'DAY' ? { days: nDays } : {}),
       // Fixer le prix d'un passe éteint le met en vente (« S’allume dès que vous fixez son prix »)
       ...(!plan.price ? { active: true } : {}),
@@ -260,16 +263,12 @@ function PlanEditor({ plan, plans, dayPlan, busy, onCancel, onSave }) {
         Aperçu coursier : <strong style={{ color: C.ink }}>{perDay ? `${F(perDay)} par jour` : '—'}{saving > 0 ? ` · −${F(saving)}` : ''}</strong>
         {saving > 0 && nDays > 1 ? ` par rapport à ${nDays} passes de 1 jour.` : ''}
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 14, fontWeight: 700 }}>
-        <Switch on={featured} onClick={() => setFeatured(f => !f)} label="Mettre en avant" />
-        Mettre en avant{saving > 0 ? ' « Le plus avantageux »' : ''}
-      </div>
       {error && <div style={{ fontSize: 13, fontWeight: 600, color: '#B42318' }}>{error}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
         <button type="button" style={btnGhost} onClick={onCancel} disabled={busy}>Annuler</button>
         <button type="button" style={btn} onClick={save} disabled={busy}>{busy ? 'En cours…' : 'Enregistrer'}</button>
       </div>
-      <div style={{ fontSize: 12, color: C.muted }}>Réservé au Super. Un seul passe est mis en avant à la fois.</div>
+      <div style={{ fontSize: 12, color: C.muted }}>Réservé au Super. Le passe 1 jour est toujours en premier et mis en avant.</div>
     </div>
   )
 }

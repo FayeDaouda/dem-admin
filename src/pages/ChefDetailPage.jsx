@@ -13,6 +13,7 @@ import { canSee, roleHas, asksSuper, ACTION_ROLES } from '../lib/droits'
 import RequestModal from '../components/RequestModal'
 import { useAutoRefresh } from '../lib/useAutoRefresh'
 import InfoTip from '../components/InfoTip'
+import { ChefFleetPasses } from './passes/ChefPassesBlocks'
 import { PAGES } from '../lib/aide'
 
 const DOC_LIST = [
@@ -470,6 +471,7 @@ export default function ChefDetailPage() {
             )}
           </div>
         </div>
+        <ChefFleetPasses chefId={id} />
       </div>
 
       {modal?.kind === 'chef-suspend' && (
