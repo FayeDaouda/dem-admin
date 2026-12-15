@@ -8,8 +8,7 @@ import FlatPromoSection from './FlatPromoSection'
 import CashFeeSection from './CashFeeSection'
 import PackageSurchargeSection from './PackageSurchargeSection'
 import MissionSettingsSection from './MissionSettingsSection'
-import PassLivreursSection from './PassLivreursSection'
-import PassForfaitSettings from './PassForfaitSettings'
+import PassesCoursiersSection from './PassesCoursiersSection'
 import { useAuth } from '../contexts/AuthContext'
 import { canSee, ACTION_ROLES } from '../lib/droits'
 import PageHeader from '../components/PageHeader'
@@ -76,11 +75,14 @@ export default function Config() {
   const rights = {
     tariffBlocks: canSee(role, ACTION_ROLES.tariffBlocks),
     passSettings: canSee(role, ACTION_ROLES.passSettings),
+    passesView:   canSee(role, ACTION_ROLES.passesView),
+    passGift:     canSee(role, ACTION_ROLES.passGift),
+    demCourier:   canSee(role, ACTION_ROLES.demCourier),
     edit:         canSee(role, ACTION_ROLES.configEdit),
   }
   // Pass coursiers : rien à montrer à un rôle qui ne voit ni les pass ni leurs réglages.
   const tabs = CONFIG_TABS
-    .filter(t => t.key !== 'pass' || rights.tariffBlocks || rights.passSettings)
+    .filter(t => t.key !== 'pass' || rights.passesView || rights.passSettings)
     .filter(t => t.key !== 'horszone' || rights.tariffBlocks)
   const [tab, setTab] = useUrlTab(tabs)
 
@@ -288,15 +290,11 @@ function Simulation({ base, perKm, connectionFee }) {
 }
 
 // ── Onglet Pass coursiers ─────────────────────────────────────────────────────
-// Sections indépendantes (endpoints distincts de /admin/config). Ne pas les
-// dupliquer sur une autre page : deux écrans éditant le même réglage avec
-// chacun leur état local peuvent s'écraser.
+// Passes des coursiers externes (catalogue, passe obligatoire, parrainage,
+// flottes DEM, jours offerts) : un seul écran, ne pas le dupliquer ailleurs.
 function PassTab({ rights }) {
   return (
-    <div>
-      {rights.tariffBlocks && <Fold id="pass-livreurs" title="Pass coursiers"><PassLivreursSection /></Fold>}
-      {rights.passSettings && <div style={{ marginTop: 16 }}><Fold id="pass-forfait" title="Forfait des pass"><PassForfaitSettings /></Fold></div>}
-    </div>
+    <PassesCoursiersSection canEdit={rights.passSettings} canGift={rights.passGift} canDem={rights.demCourier} />
   )
 }
 

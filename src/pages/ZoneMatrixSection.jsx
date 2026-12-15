@@ -59,7 +59,7 @@ function findPrice(fares, idA, idB, orderType) {
 // Section "Zones (Dakar)" de la page Tarifs (Config) — pas un onglet à part,
 // elle gère son propre chargement/soumission (endpoints /admin/zone-fares/*,
 // distincts de /admin/config) mais s'affiche au fil de l'onglet Tarifs, avec
-// le tarif de base et le pass coursiers (voir PassLivreursSection.jsx).
+// le tarif de base et le pass coursiers (voir PassesCoursiersSection.jsx).
 export default function ZoneMatrixSection() {
   const [data, setData] = useState(null)
   const [draft, setDraft] = useState(null)
