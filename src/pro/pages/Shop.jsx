@@ -3,10 +3,11 @@ import { Link, useSearchParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import {
   Plus, Search, Copy, Check, Pencil, Trash2, ImagePlus, Lock, Package, LayoutGrid, List, MoreHorizontal,
-  Star, StarOff, QrCode, Download, Eye, MapPin, Clock, Megaphone, ImageOff, X,
+  Star, StarOff, QrCode, Download, Eye, MapPin, Clock, Megaphone, ImageOff, X, Globe, EyeOff, MessageCircle,
 } from 'lucide-react'
 import proApi, { errMsg } from '../lib/proApi'
-import { useProAuth } from '../proAuthContext'
+import { canAccess, useProAuth } from '../proAuthContext'
+import { whatsappUrl } from '../support'
 import { fcfa, orderLink } from '../lib/format'
 import { Button, Card, Chip, Corners, Empty, ErrorState, IconButton, Modal, PageHeader, Segmented, Skeleton } from '../ui/ui'
 import { useNotify } from '../ui/notifyContext'
@@ -86,6 +87,8 @@ export default function Shop() {
         actions={tab === 'produits'
           ? <Button icon={Plus} onClick={() => setEditing({})}>Ajouter un produit</Button>
           : <Button variant="ghost" href={user?.id ? orderLink(user.id) : undefined} target="_blank" rel="noopener noreferrer" arrow="ne">Voir ma boutique</Button>} />
+
+      <OnlineCard shop={shop} setShop={setShop} />
 
       <div className="sp-tabs" role="tablist" aria-label="Boutique">
         <button type="button" role="tab" className="dl-tab" aria-selected={tab === 'produits'} onClick={() => setTab('produits')}>Produits</button>
@@ -297,6 +300,81 @@ function ProductMenu({ product: p, open, featured, canFeature, onToggle, onEdit,
           <button role="menuitem" type="button" className="danger" onClick={onDelete}><Trash2 size={15} aria-hidden /> Supprimer</button>
         </div>
       )}
+    </div>
+  )
+}
+
+// ── Boutique en ligne / hors ligne ──────────────────────────────────────────
+// Hors ligne : le lien /commander et DEM Market ne la montrent plus ; les
+// commandes déjà reçues continuent. Mise hors ligne par l'équipe DEM : motif,
+// seule l'équipe peut la remettre (403 SHOP_OFFLINE_BY_DEM).
+function OnlineCard({ shop, setShop }) {
+  const { user } = useProAuth()
+  const notify = useNotify()
+  const [busy, setBusy] = useState(false)
+  const [confirm, setConfirm] = useState(false)
+  if (shop.status !== 'ok' || !shop.data || !('online' in shop.data)) return null
+
+  const s = shop.data
+  const online = s.online !== false
+  const byDem = !online && s.offline?.by === 'DEM'
+  const canEdit = canAccess(user, 'shopVisibility') && !byDem
+  const since = s.offline?.at ? new Date(s.offline.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : null
+
+  const save = async (value) => {
+    setBusy(true)
+    try {
+      const r = await proApi.patch('/dem-pro/me/shop', { online: value })
+      setShop({ status: 'ok', data: r.data?.shop ?? r.data })
+      setConfirm(false)
+      notify.success(value ? 'Votre boutique est en ligne' : 'Votre boutique est hors ligne')
+    } catch (e) {
+      notify.error(value ? 'Remise en ligne impossible' : 'Mise hors ligne impossible', errMsg(e))
+    } finally { setBusy(false) }
+  }
+
+  const title = online ? 'Boutique en ligne' : byDem ? 'Boutique mise hors ligne par DEM' : 'Boutique hors ligne'
+  const text = online
+    ? (s.onlineSalesAllowed === false
+      ? 'Votre offre ne comprend pas la vente en ligne : la boutique n\'est pas publiée pour l\'instant.'
+      : 'Visible sur votre lien de commande et sur DEM Market. Vos clients peuvent commander.')
+    : byDem
+      ? <>{s.offline?.reason ? <>Motif : <strong>{s.offline.reason}</strong>. </> : null}Seule l'équipe DEM peut la remettre en ligne.</>
+      : `Invisible sur votre lien et sur DEM Market${since ? ` depuis le ${since}` : ''}. Les commandes déjà reçues continuent.`
+
+  return (
+    <div className={`card sp-online ${online ? 'is-on' : byDem ? 'is-locked' : 'is-off'}`}>
+      <span className="sp-online-icon" aria-hidden>{online ? <Globe size={18} /> : byDem ? <Lock size={18} /> : <EyeOff size={18} />}</span>
+      <div className="sp-online-text">
+        <div className="sp-online-title">
+          <span className="sp-online-dot" aria-hidden />{title}
+        </div>
+        <div className="muted" style={{ fontSize: 13 }}>{text}</div>
+        {!canAccess(user, 'shopVisibility') && !byDem && (
+          <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>Seuls le responsable et les gérants peuvent la mettre en ligne ou hors ligne.</div>
+        )}
+      </div>
+      {byDem ? (
+        <Button variant="ghost" size="sm" icon={MessageCircle} href={whatsappUrl('Bonjour, ma boutique DEM Pro a été mise hors ligne. Pouvez-vous m\'aider ?')}
+          target="_blank" rel="noopener noreferrer">Contacter le support</Button>
+      ) : (
+        <button type="button" role="switch" aria-checked={online} aria-label={online ? 'Boutique en ligne : mettre hors ligne' : 'Boutique hors ligne : mettre en ligne'}
+          disabled={!canEdit || busy} className={`sp-switch sp-switch-lg ${online ? 'is-on' : ''}`}
+          onClick={() => (online ? setConfirm(true) : save(true))}>
+          <span className="sp-switch-knob" aria-hidden />
+        </button>
+      )}
+
+      <Modal open={confirm} onClose={() => !busy && setConfirm(false)} title="Mettre la boutique hors ligne ?" width={460}
+        footer={<>
+          <Button variant="ghost" onClick={() => setConfirm(false)} disabled={busy}>Annuler</Button>
+          <Button onClick={() => save(false)} loading={busy}>Mettre hors ligne</Button>
+        </>}>
+        <p style={{ margin: 0, lineHeight: 1.6 }}>
+          Vos clients ne la verront plus, ni sur votre lien de commande ni sur DEM Market, et ne pourront plus commander.
+          Les commandes déjà reçues et leurs livraisons continuent. Vous la remettez en ligne quand vous voulez.
+        </p>
+      </Modal>
     </div>
   )
 }

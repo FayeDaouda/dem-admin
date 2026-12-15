@@ -10,7 +10,7 @@ import {
   REQUEST_STATUS, STOREFRONT_PAYMENT_LABELS, SITE_ICON_LABELS, BATCH_STATUS,
 } from './labels'
 import { ProductFormModal, DeleteProductModal } from './ProductModals'
-import { StorefrontPanel, ShopSettingsPanel, CataloguesModal } from './ShopCustomization'
+import { StorefrontPanel, ShopSettingsPanel, ShopOnlinePanel, CataloguesModal } from './ShopCustomization'
 import ApiTab from './ApiTab'
 import { cancelReasonLabel } from '../../lib/cancelReasons'
 import InfoTip from '../../components/InfoTip'
@@ -178,6 +178,11 @@ function HeaderChips({ data }) {
         ? <Chip color="#22c55e">Abonnement payé</Chip>
         : <Chip color="#f59e0b">{sub.planStatus === 'TRIAL' ? 'Offert' : 'Sans paiement'}</Chip>)}
       {hasTier && sub.expiresAt && <Chip color="#64748b">jusqu'au {fmtDate(sub.expiresAt)}</Chip>}
+      {a.proShopOnline === false && (
+        <Chip color={a.proShopOfflineBy === 'DEM' ? '#ef4444' : '#64748b'} title="Lien de commande et DEM Market : la boutique n'est pas visible (onglet Boutique)">
+          Boutique hors ligne{a.proShopOfflineBy === 'DEM' ? ' · par DEM' : ''}
+        </Chip>
+      )}
       <Chip color={a.proInAppPaymentEnabled ? '#0ea5e9' : '#94a3b8'} title="Paiement des produits via DEM (wallet commerçant)">
         Paiement intégré {a.proInAppPaymentEnabled ? 'activé' : 'désactivé'}
       </Chip>
@@ -598,6 +603,7 @@ function ShopTab({ accountId, canEdit, onCatalogueChange }) {
   const [deleting, setDeleting] = useState(null) // produit à supprimer
   const [notice, setNotice]     = useState('')
   const [shopNotice, setShopNotice] = useState('') // vitrine et réglages
+  const [onlineNotice, setOnlineNotice] = useState('') // en ligne / hors ligne
   const [managingCatalogues, setManagingCatalogues] = useState(false)
   const [featuring, setFeaturing] = useState(null) // id du produit en cours
   const [featureError, setFeatureError] = useState('')
@@ -681,7 +687,20 @@ function ShopTab({ accountId, canEdit, onCatalogueChange }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* Boutique en ligne */}
-      <Section title="Boutique en ligne" hint="Demandes passées par les clients via le lien public du commerçant.">
+      <Section title="Boutique en ligne" hint="Visibilité de sa boutique, et demandes passées par les clients via son lien public.">
+        {customization?.settings && 'online' in customization.settings && (
+          <ShopOnlinePanel
+            accountId={accountId}
+            settings={customization.settings}
+            editable={customizable}
+            onChanged={(m) => { setOnlineNotice(m); setVersion(v => v + 1) }}
+          />
+        )}
+        {onlineNotice && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, fontSize: 12, fontWeight: 600, color: 'var(--success)' }}>
+            <CheckCircle2 size={14} /> {onlineNotice}
+          </div>
+        )}
         <div style={{ fontSize: 12, marginBottom: 10 }}>
           <a href={storefront.url} target="_blank" rel="noreferrer" style={link}>{storefront.url} <ExternalLink size={11} /></a>
         </div>
