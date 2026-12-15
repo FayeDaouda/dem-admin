@@ -404,7 +404,7 @@ function ProActions({ account: a, rights, isServiceClient, onDone, onEdit, onReq
           <a href={`https://wa.me/${digits}`} target="_blank" rel="noreferrer" style={btn('var(--text-muted)', 'rgba(0,119,182,0.25)')}><MessageCircle size={14} /> WhatsApp</a>
         </>)}
         {rights.edit && <button onClick={() => onEdit(a)} style={btn('var(--text-muted)', 'rgba(0,119,182,0.25)')}><Pencil size={14} /> Modifier</button>}
-        {rights.manage && a.proStatus === 'PENDING' && (<>
+        {rights.validate && a.proStatus === 'PENDING' && (<>
           <button onClick={() => toggle('validate')} style={btn('#15803d', 'rgba(34,197,94,.4)')}><CheckCircle size={14} /> Valider</button>
           <button onClick={() => toggle('reject')} style={btn('#dc2626', 'rgba(239,68,68,.35)')}><XCircle size={14} /> Refuser</button>
         </>)}
@@ -449,13 +449,15 @@ function ProActions({ account: a, rights, isServiceClient, onDone, onEdit, onReq
 export default function DemPro() {
   const { user } = useAuth()
   const role = user?.adminRole
-  // Valider, suspendre, supprimer : Super uniquement ; créer et changer le
+  // Suspendre, supprimer : Super uniquement ; valider / refuser une inscription :
+  // Super + SC + Ass. exéc. + Commercial ; créer et changer le
   // plan : Super + Commercial ; modifier : Super + Service Client + Commercial
   // (PATCH /admin/dem-pro/:id).
   const isSuper = !role || role === 'SUPER'
   const isServiceClient = roleHas(role, 'SERVICE_CLIENT')
   const rights = {
     manage: isSuper,
+    validate: canSee(role, ACTION_ROLES.proValidate), // Valider / Refuser une inscription
     edit:   canSee(role, ACTION_ROLES.proEdit),
     plan:   canSee(role, ACTION_ROLES.proPlan),   // Super + Commercial : liste, sélection groupée, fiche
     report: canSee(role, ACTION_ROLES.reportUser),

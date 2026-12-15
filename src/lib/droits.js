@@ -195,6 +195,9 @@ export const ACTION_ROLES = {
   // Super + Service Client + Commercial (08/11/2026) + Assistance exécutive
   // (support, 11/12/2026). Le même droit ouvre le catalogue (onglet Boutique).
   proEdit: ['SERVICE_CLIENT', 'ASSISTANCE_EXECUTIVE', 'COMMERCIAL'],
+  // Valider / refuser une inscription DEM Pro (PATCH /admin/dem-pro/:id/validate) :
+  // Super + Service Client + Ass. exéc. + Commercial, aussi depuis la page DEM Pro (15/12/2026)
+  proValidate: ['SERVICE_CLIENT', 'ASSISTANCE_EXECUTIVE', 'COMMERCIAL'],
   // Fiche coursier : notes internes (GET/POST /admin/drivers/:id/notes), Super + Resp. flottes
   driverNotes: ['FLOTTE'],
   // Shifts de la flotte DEM : planning d'un coursier et créneaux
