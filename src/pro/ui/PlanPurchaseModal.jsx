@@ -117,9 +117,14 @@ export default function PlanPurchaseModal({ open, onClose, onChanged }) {
   const monthOf = (l) => (l?.pricePerMonth > 0 ? l.pricePerMonth : null)
   const monthly = tiers.some(t => monthOf(t.limits) != null)
   const priceOf = (l) => (period === 'MONTH' ? monthOf(l) : l?.priceMonthly ?? null)
-  // Économie du mois comparée à 30 jours payés à la semaine
+  // Promotion en cours (serveur : dem_pro.promos.js) : priceMonthly /
+  // pricePerMonth sont déjà les prix promo, listPrice* les prix normaux.
+  const promoOf = (l) => (period === 'MONTH' ? l?.promoMonth : l?.promoWeek) ?? null
+  const listOf = (l) => (period === 'MONTH' ? l?.listPricePerMonth : l?.listPriceMonthly) ?? null
+  // Économie du mois comparée à 30 jours payés à la semaine (prix normaux)
   const savingOf = (l) => {
-    const w = l?.priceMonthly, m = monthOf(l)
+    const w = l?.listPriceMonthly ?? l?.priceMonthly
+    const m = l?.listPricePerMonth ?? monthOf(l)
     if (!(w > 0) || !m) return null
     const pct = Math.floor((1 - m / (w * 30 / 7)) * 100)
     return pct >= 1 ? pct : null
@@ -255,6 +260,8 @@ export default function PlanPurchaseModal({ open, onClose, onChanged }) {
               <div className="pl-grid">
                 {tiers.map(t => {
                   const price = priceOf(t.limits)
+                  const promo = price != null ? promoOf(t.limits) : null
+                  const was = promo ? listOf(t.limits) : null
                   const saving = period === 'MONTH' ? savingOf(t.limits) : null
                   const current = run?.plan === t.plan
                   const lower = run && TIER_ORDER.indexOf(t.plan) < TIER_ORDER.indexOf(run.plan)
@@ -265,10 +272,17 @@ export default function PlanPurchaseModal({ open, onClose, onChanged }) {
                       {featured && <span className="pl-flag">Le plus choisi</span>}
                       <div className="pl-name">{t.label}</div>
                       <div className="pl-price">
+                        {was > price && <s className="pl-was num">{fcfa(was)}</s>}
                         <span className="num">{price != null ? fcfa(price) : '—'}</span>
                         <small>{period === 'MONTH' ? 'par mois' : 'par semaine'}</small>
                         {saving && <span className="pl-period-save">−{saving} %</span>}
                       </div>
+                      {promo && (
+                        <div className="pl-promo">
+                          <strong>{promo.kind === 'PERCENT' ? `−${promo.value} %` : `−${fcfa(promo.value)}`}</strong>
+                          {' '}{promo.name} · jusqu'au {longDate(promo.endsAt)}
+                        </div>
+                      )}
                       <ul className="pl-feats">
                         {tierFeatureRows(t.limits).map(f => <li key={f}><Check size={14} aria-hidden /> {f}</li>)}
                       </ul>
