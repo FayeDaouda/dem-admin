@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Banknote, Users, Gauge, AlertTriangle, X } from 'lucide-react'
+import { Banknote, Users, Gauge, AlertTriangle, Lock, X } from 'lucide-react'
 import api from '../../lib/api'
 import { glass, glassInput } from '../../lib/glassStyles'
 import { formatF } from '../../lib/format'
@@ -21,6 +21,17 @@ const PM_LABELS = { WAVE: 'Wave', ORANGE_MONEY: 'Orange Money' }
 
 const dateFr = (d) => d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'
 const dateTimeFr = (d) => d ? new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
+
+const GRACE_CHOICES = [24, 48, 72]
+
+// Retard de plus de 2 h : plus de courses, sauf déblocage temporaire par DEM
+function StateBadge({ d }) {
+  if (!d.blocked && !d.graceUntil) return null
+  const [text, color, bg] = d.graceUntil
+    ? [`Débloqué jusqu'au ${dateTimeFr(d.graceUntil)}`, '#0077b6', 'rgba(0,119,182,0.10)']
+    : ['Bloqué', '#c53030', 'rgba(229,62,62,0.10)']
+  return <span style={{ fontSize: 11, fontWeight: 700, color, background: bg, padding: '3px 8px', borderRadius: 999, whiteSpace: 'nowrap' }}>{text}</span>
+}
 
 function errorText(err, fallback) {
   const status = err?.response?.status
@@ -57,6 +68,7 @@ export default function CashDebtsTab() {
   const drivers = data?.drivers ?? []
   const total = drivers.reduce((s, d) => s + d.totalDue, 0)
   const nearCap = drivers.filter(d => cap > 0 && d.totalDue >= cap * NEAR_CAP)
+  const blocked = drivers.filter(d => d.blocked)
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -65,6 +77,7 @@ export default function CashDebtsTab() {
         <StatCard icon={Users} label="Coursiers concernés" value={drivers.length} />
         <StatCard icon={Gauge} label="Plafond par coursier" value={formatF(cap)} sub="Réglage driver_cash_link_cap (aussi plafond par commande)" />
         <StatCard icon={AlertTriangle} label="Proches du plafond" value={nearCap.length} color={nearCap.length ? '#dd6b20' : 'var(--primary)'} sub={`À ${Math.round(NEAR_CAP * 100)} % ou plus : bientôt bloqués pour les espèces`} />
+        <StatCard icon={Lock} label="Bloqués" value={blocked.length} color={blocked.length ? '#c53030' : 'var(--primary)'} sub="Argent non rendu 2 h après la livraison : plus de courses" />
       </div>
 
       <div style={{ ...glass, padding: '18px 20px' }}>
@@ -80,7 +93,7 @@ export default function CashDebtsTab() {
               <thead>
                 <tr>
                   <th style={thStyle}>Coursier</th><th style={thStyle}>Téléphone</th><th style={{ ...thStyle, textAlign: 'right' }}>Montant dû</th>
-                  <th style={{ ...thStyle, textAlign: 'right' }}>Courses</th><th style={thStyle}>Plus ancienne</th><th style={thStyle}>Part du plafond</th><th style={thStyle}></th>
+                  <th style={{ ...thStyle, textAlign: 'right' }}>Courses</th><th style={thStyle}>Plus ancienne</th><th style={thStyle}>Part du plafond</th><th style={thStyle}>État</th><th style={thStyle}></th>
                 </tr>
               </thead>
               <tbody>
@@ -102,6 +115,7 @@ export default function CashDebtsTab() {
                           <span style={{ fontSize: 11, fontWeight: 700, color: warn ? '#dd6b20' : 'var(--text-muted)' }}>{Math.round(ratio * 100)} %</span>
                         </div>
                       </td>
+                      <td style={tdStyle}><StateBadge d={d} /></td>
                       <td style={{ ...tdStyle, textAlign: 'right' }}><button onClick={() => setOpenId(d.driverId)} style={btnOutline}>Détail</button></td>
                     </tr>
                   )
@@ -122,6 +136,7 @@ function DriverPanel({ driverId, onClose, onChanged }) {
   const [error, setError]     = useState(null)
   const [receive, setReceive] = useState(null)   // { amount, note } | null
   const [cancel, setCancel]   = useState(null)   // { debt, mode, note } | null
+  const [grace, setGrace]     = useState(null)   // { hours, note } | null — hours 0 = retirer
   const [busy, setBusy]       = useState(false)
   const [notice, setNotice]   = useState(null)
 
@@ -149,6 +164,21 @@ function DriverPanel({ driverId, onClose, onChanged }) {
       await load(); onChanged()
     } catch (err) {
       setNotice({ error: errorText(err, 'Le reversement n\'a pas pu être enregistré.') })
+    } finally { setBusy(false) }
+  }
+
+  async function submitGrace() {
+    if (!grace.note.trim()) { setNotice({ error: 'Le motif est obligatoire.' }); return }
+    setBusy(true)
+    try {
+      const res = await api.post(`/admin/finance/driver-cash-debts/${driverId}/grace`, { hours: grace.hours, note: grace.note.trim() })
+      setNotice({ ok: grace.hours > 0
+        ? `Coursier débloqué jusqu'au ${dateTimeFr(res.data?.graceUntil)}. Il doit toujours ${formatF(res.data?.totalDue ?? 0)} aux boutiques.`
+        : 'Déblocage retiré.' })
+      setGrace(null)
+      await load(); onChanged()
+    } catch (err) {
+      setNotice({ error: errorText(err, 'Le déblocage n\'a pas pu être enregistré.') })
     } finally { setBusy(false) }
   }
 
@@ -194,11 +224,48 @@ function DriverPanel({ driverId, onClose, onChanged }) {
                 <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Reste dû</div>
                 <div style={{ fontSize: 22, fontWeight: 800 }}>{formatF(detail.totalDue)}</div>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Plafond : {formatF(detail.cap)}</div>
+                <div style={{ marginTop: 6 }}><StateBadge d={detail} /></div>
               </div>
               {detail.totalDue > 0 && !receive && (
                 <button onClick={() => { setNotice(null); setReceive({ amount: String(detail.totalDue), note: '' }) }} style={btnPrimary}>Marquer reçu</button>
               )}
             </div>
+
+            {detail.totalDue > 0 && !grace && (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button onClick={() => { setNotice(null); setGrace({ hours: 24, note: '' }) }} style={btnOutline}>Débloquer temporairement</button>
+                {detail.graceUntil && (
+                  <button onClick={() => { setNotice(null); setGrace({ hours: 0, note: '' }) }} style={{ ...btnOutline, color: '#c53030', borderColor: 'rgba(229,62,62,0.3)' }}>Retirer le déblocage</button>
+                )}
+              </div>
+            )}
+
+            {grace && (
+              <div style={{ border: `1px solid ${grace.hours ? 'rgba(0,119,182,0.18)' : 'rgba(229,62,62,0.25)'}`, borderRadius: 'var(--radius-sm)', padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ fontSize: 13, fontWeight: 700 }}>{grace.hours ? 'Débloquer temporairement' : 'Retirer le déblocage'}</div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                  {grace.hours
+                    ? 'Le coursier reçoit de nouveau des courses pendant la durée choisie, même en retard. Il doit toujours l\'argent aux boutiques, qui restent en attente.'
+                    : 'S\'il est en retard, le coursier ne reçoit plus de courses dès maintenant.'}
+                </div>
+                {grace.hours > 0 && (
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    {GRACE_CHOICES.map(h => (
+                      <button key={h} onClick={() => setGrace(g => ({ ...g, hours: h }))}
+                        style={{ ...btnOutline, flex: 1, justifyContent: 'center', fontWeight: 700, ...(grace.hours === h ? { background: 'var(--primary)', color: '#fff', borderColor: 'var(--primary)' } : {}) }}>{h} h</button>
+                    ))}
+                  </div>
+                )}
+                <label style={labelStyle}>Motif (obligatoire)
+                  <input type="text" maxLength={300} value={grace.note} placeholder={grace.hours ? 'Ex. : rend l\'argent demain, accord avec la boutique' : ''} onChange={e => setGrace(g => ({ ...g, note: e.target.value }))} style={glassInput} />
+                </label>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Le coursier est prévenu par notification ; l'opération est inscrite au journal.</div>
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                  <button onClick={() => setGrace(null)} style={btnOutline} disabled={busy}>Annuler</button>
+                  <button onClick={submitGrace} style={grace.hours ? btnPrimary : { ...btnPrimary, background: '#e53e3e' }} disabled={busy}>{busy ? 'Enregistrement…' : grace.hours ? 'Débloquer' : 'Retirer'}</button>
+                </div>
+              </div>
+            )}
 
             {receive && (
               <div style={{ border: '1px solid rgba(0,119,182,0.18)', borderRadius: 'var(--radius-sm)', padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
