@@ -4,6 +4,7 @@ import TransactionsTab from './TransactionsTab'
 import UnpaidTab from './UnpaidTab'
 import SamirpayTab from './SamirpayTab'
 import CashDebtsTab from './CashDebtsTab'
+import FeeDebtsTab from './FeeDebtsTab'
 import { useAuth } from '../../contexts/AuthContext'
 
 // Finance › Paiements — l'écran unique des paiements (plan de refonte,
@@ -15,11 +16,14 @@ import { useAuth } from '../../contexts/AuthContext'
 //                   onglet « Paiement en ligne »)
 //   especes       : espèces du lien de commande à reverser par les coursiers
 //                   (Super / Finance seulement, comme côté serveur)
+//   frais         : frais DEM dus par les coursiers — argent reçu, dette
+//                   effacée, déblocage temporaire (Super / Finance)
 const VIEWS = [
   { key: 'encaissements', label: 'Encaissements',       Component: TransactionsTab },
   { key: 'impayes',       label: 'Impayés et litiges',  Component: UnpaidTab },
   { key: 'en-ligne',      label: 'Paiement en ligne',   Component: SamirpayTab },
   { key: 'especes',       label: 'Espèces à reverser',  Component: CashDebtsTab, roles: ['SUPER', 'FINANCE'] },
+  { key: 'frais',         label: 'Frais DEM des coursiers', Component: FeeDebtsTab, roles: ['SUPER', 'FINANCE'] },
 ]
 
 export default function PaymentsTab() {
